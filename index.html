@@ -55,6 +55,24 @@
       <div><span class="stat-label">ACCESS</span><strong>Open preview</strong><small>Connect a compatible wallet</small></div>
     </section>
 
+    <section class="integration-section wrap" id="ammoraIntegration">
+      <div class="section-head">
+        <div><div class="eyebrow">00 / AMMORA SDK</div><h2>Network <span class="gradient-text">connection check.</span></h2></div>
+        <span class="demo-label">READ-ONLY · NO TRANSACTIONS</span>
+      </div>
+      <div class="integration-grid">
+        <div class="integration-card"><small>WALLET</small><strong id="walletState">Checking wallet…</strong></div>
+        <div class="integration-card"><small>SDK / NETWORK</small><strong id="deploymentState">Loading SDK catalog…</strong></div>
+        <div class="integration-card"><small>TEST ETH BALANCE</small><strong id="balanceState">Connect wallet to read</strong></div>
+        <div class="integration-card"><small>CONFIG REGISTRY</small><strong id="registryState">Not checked</strong></div>
+        <div class="integration-card"><small>LAUNCH FACTORY</small><strong id="factoryState">Not checked</strong></div>
+      </div>
+      <div class="integration-actions">
+        <button class="outline-btn" id="verifyDeployment" type="button">Run read-only check ↻</button>
+        <p id="integrationMessage" role="status" aria-live="polite">Starting Ammora SDK check…</p>
+      </div>
+    </section>
+
     <section class="section wrap" id="markets">
       <div class="section-head">
         <div><div class="eyebrow">01 / DISCOVER</div><h2>Explore the <span class="gradient-text">ideas.</span></h2></div>
@@ -108,6 +126,6 @@
   <footer class="footer wrap"><a class="brand" href="#top"><span class="brand-mark">G</span><span>GIWA<span class="brand-accent">PUMP</span></span></a><span>Independent testnet project · Built for GIWA Sepolia</span><span>© <span id="year"></span> GIWA PUMP</span></footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="./app.js"></script>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>
