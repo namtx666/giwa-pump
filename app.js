@@ -59,14 +59,7 @@ async function switchToGiwa() {
     }
   }
 }
-walletButton.addEventListener("click", connectWallet);
-if (window.ethereum) {
-  window.ethereum.on?.("accountsChanged", accounts => {
-    walletButton.textContent = accounts?.length ? shortAddress(accounts[0]) : "Connect wallet";
-    if (!accounts?.length) delete walletButton.dataset.connected;
-  });
-  window.ethereum.on?.("chainChanged", () => notify("Wallet network changed. Verify GIWA Sepolia before using testnet features."));
-}
+// Wallet connection is handled by src/main.js using the Ammora SDK integration.
 document.querySelectorAll(".tab").forEach(tab => {
   tab.addEventListener("click", () => {
     document.querySelectorAll(".tab").forEach(item => item.classList.remove("active"));
