@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b12">
+  <meta name="description" content="GIWA PUMP — a community launchpad concept being built for GIWA Sepolia with Ammora.">
+  <title>GIWA PUMP — Launch ideas on GIWA</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="noise"></div>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="GIWA PUMP home">
+      <span class="brand-mark">G</span><span>GIWA<span class="brand-accent">PUMP</span></span>
+    </a>
+    <nav class="nav">
+      <a href="#markets">Markets</a><a href="#how">How it works</a><a href="#about">About</a>
+    </nav>
+    <div class="header-actions">
+      <span class="network-pill"><i></i> GIWA SEPOLIA</span>
+      <button class="wallet-btn" id="walletButton">Connect wallet</button>
+    </div>
+    <button class="menu-btn" id="menuButton" aria-label="Open menu">☰</button>
+  </header>
+
+  <main id="top">
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="pulse"></span> COMMUNITY LAUNCHPAD CONCEPT <span class="eyebrow-line"></span> TESTNET</div>
+        <h1>Ideas deserve<br><span class="gradient-text">a market.</span></h1>
+        <p class="hero-lede">A community-first launchpad concept for discovering ideas and experimenting with token launches on GIWA.</p>
+        <div class="hero-actions">
+          <a class="primary-btn" href="#markets">Explore markets <span>↗</span></a>
+          <a class="text-btn" href="#how">How it works <span>↓</span></a>
+        </div>
+        <div class="hero-footnote"><span class="tiny-dot"></span> Testnet experience · No real-money trading</div>
+      </div>
+      <div class="hero-art" aria-label="Abstract launchpad graphic">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="orb-core"><span>G</span></div>
+        <div class="float-card card-a"><small>NETWORK</small><b>GIWA</b><span class="mini-status">● TESTNET</span></div>
+        <div class="float-card card-b"><small>BUILD STATUS</small><b>IN PROGRESS</b><span class="mini-bar"><i></i></span></div>
+        <div class="art-caption">BUILD / LAUNCH / GROW</div>
+      </div>
+    </section>
+
+    <section class="stats wrap">
+      <div><span class="stat-label">NETWORK</span><strong>GIWA Sepolia</strong><small>Chain ID 91342</small></div>
+      <div><span class="stat-label">PROTOCOL</span><strong>Ammora SDK</strong><small>Integration in progress</small></div>
+      <div><span class="stat-label">MODE</span><strong>Test environment</strong><small>Demo data is labelled</small></div>
+      <div><span class="stat-label">ACCESS</span><strong>Open preview</strong><small>Connect a compatible wallet</small></div>
+    </section>
+
+    <section class="section wrap" id="markets">
+      <div class="section-head">
+        <div><div class="eyebrow">01 / DISCOVER</div><h2>Explore the <span class="gradient-text">ideas.</span></h2></div>
+        <span class="demo-label">ILLUSTRATIVE DEMO DATA</span>
+      </div>
+      <div class="market-toolbar">
+        <div class="tabs"><button class="tab active" data-filter="all">All ideas</button><button class="tab" data-filter="meme">Community</button><button class="tab" data-filter="utility">Utility</button></div>
+        <span class="sort-note">Preview cards · Not live markets</span>
+      </div>
+      <div class="market-grid" id="marketGrid">
+        <article class="market-card" data-kind="meme">
+          <div class="coin-top"><div class="coin-icon violet">✳</div><span class="tag">COMMUNITY</span><span class="card-arrow">↗</span></div>
+          <h3>MoonMochi</h3><p class="ticker">$MOCHI <span>· Example token</span></p>
+          <div class="card-bottom"><div><small>CONCEPT</small><b>Community meme</b></div><div class="fake-chart chart-one">╱╲_╱╱╲_╱</div></div>
+        </article>
+        <article class="market-card" data-kind="utility">
+          <div class="coin-top"><div class="coin-icon cyan">⌘</div><span class="tag">UTILITY</span><span class="card-arrow">↗</span></div>
+          <h3>NodeGarden</h3><p class="ticker">$NODE <span>· Example token</span></p>
+          <div class="card-bottom"><div><small>CONCEPT</small><b>Community tooling</b></div><div class="fake-chart chart-two">╱_╱╲_╱╱</div></div>
+        </article>
+        <article class="market-card" data-kind="meme">
+          <div class="coin-top"><div class="coin-icon orange">☼</div><span class="tag">COMMUNITY</span><span class="card-arrow">↗</span></div>
+          <h3>GiwaGecko</h3><p class="ticker">$GECKO <span>· Example token</span></p>
+          <div class="card-bottom"><div><small>CONCEPT</small><b>GIWA mascot idea</b></div><div class="fake-chart chart-three">╱╲╱_╱╲_</div></div>
+        </article>
+      </div>
+      <p class="disclaimer">These names, symbols and visuals are fictional examples for the interface preview. No tokens are deployed and no prices, volume or returns are represented.</p>
+    </section>
+
+    <section class="launch-panel wrap" id="launch">
+      <div class="launch-copy"><div class="eyebrow">02 / CREATE</div><h2>Have an idea?<br><span class="gradient-text">Bring it to GIWA.</span></h2><p>This preview shows the intended launchpad flow. On-chain creation will be enabled only after the launch policy, SDK integration and contract configuration have been verified.</p><button class="outline-btn" id="launchButton">Preview launch flow <span>↗</span></button></div>
+      <div class="launch-steps">
+        <div class="step"><span>01</span><div><b>Describe your idea</b><small>Name, symbol and project details</small></div><em>COMING SOON</em></div>
+        <div class="step"><span>02</span><div><b>Review launch terms</b><small>Supply, fees and curve parameters</small></div><em>COMING SOON</em></div>
+        <div class="step"><span>03</span><div><b>Confirm in your wallet</b><small>Review and sign on GIWA Sepolia</small></div><em>COMING SOON</em></div>
+      </div>
+    </section>
+
+    <section class="section wrap how-section" id="how">
+      <div class="section-head"><div><div class="eyebrow">03 / THE FLOW</div><h2>Built for <span class="gradient-text">experimentation.</span></h2></div></div>
+      <div class="how-grid">
+        <div class="how-item"><span class="how-number">01</span><div class="how-icon">◎</div><h3>Connect</h3><p>Connect a compatible EVM wallet and switch to GIWA Sepolia testnet.</p></div>
+        <div class="how-item"><span class="how-number">02</span><div class="how-icon">⌁</div><h3>Explore</h3><p>Discover community ideas. Example cards are placeholders, not deployed assets.</p></div>
+        <div class="how-item"><span class="how-number">03</span><div class="how-icon">↗</div><h3>Build</h3><p>Integrate Ammora's documented launch and trading workflows after configuration review.</p></div>
+      </div>
+    </section>
+
+    <section class="about-band" id="about"><div class="wrap about-inner"><div><div class="eyebrow">ABOUT GIWA PUMP</div><h2>A small step toward<br><span class="gradient-text">open markets.</span></h2></div><div class="about-text"><p>GIWA PUMP is an independent community launchpad concept exploring how token projects could be discovered and launched on GIWA using Ammora infrastructure.</p><p>It is an experimental testnet project and is not affiliated with or endorsed by Ammora unless explicitly confirmed by the Ammora team.</p><a href="https://docs.ammora.org/" target="_blank" rel="noopener">Read Ammora documentation ↗</a></div></div></section>
+  </main>
+
+  <footer class="footer wrap"><a class="brand" href="#top"><span class="brand-mark">G</span><span>GIWA<span class="brand-accent">PUMP</span></span></a><span>Independent testnet project · Built for GIWA Sepolia</span><span>© <span id="year"></span> GIWA PUMP</span></footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
