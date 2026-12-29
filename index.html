@@ -73,6 +73,17 @@
       </div>
     </section>
 
+    <section class="integration-section wrap" id="ammoraIntegration">
+      <div class="section-head"><div><div class="eyebrow">00 / AMMORA SDK</div><h2>Network <span class="gradient-text">connection check.</span></h2></div><span class="demo-label">READ-ONLY · NO TRANSACTIONS</span></div>
+      <div class="integration-grid">
+        <div class="integration-card"><small>WALLET</small><strong id="walletState">Checking wallet…</strong></div>
+        <div class="integration-card"><small>SDK / NETWORK</small><strong id="deploymentState">Loading SDK catalog…</strong></div>
+        <div class="integration-card"><small>TEST ETH BALANCE</small><strong id="balanceState">Connect wallet to read</strong></div>
+        <div class="integration-card"><small>CONFIG REGISTRY</small><strong id="registryState">Not checked</strong></div>
+        <div class="integration-card"><small>LAUNCH FACTORY</small><strong id="factoryState">Not checked</strong></div>
+      </div>
+      <div class="integration-actions"><button class="outline-btn" id="verifyDeployment" type="button">Run read-only check ↻</button><p id="integrationMessage" role="status" aria-live="polite">Starting SDK check…</p></div>
+    </section>
     <section class="section wrap" id="markets">
       <div class="section-head">
         <div><div class="eyebrow">01 / DISCOVER</div><h2>Explore the <span class="gradient-text">ideas.</span></h2></div>
@@ -82,7 +93,7 @@
         <div class="tabs"><button class="tab active" data-filter="all">All ideas</button><button class="tab" data-filter="meme">Community</button><button class="tab" data-filter="utility">Utility</button></div>
         <span class="sort-note">Preview cards · Not live markets</span>
       </div>
-      <div class="market-grid" id="marketGrid">
+      <div class="market-grid" id="launchFeed"><p>Loading live Ammora launches…</p></div><div class="market-grid" id="marketGrid">
         <article class="market-card" data-kind="meme">
           <div class="coin-top"><div class="coin-icon violet">✳</div><span class="tag">COMMUNITY</span><span class="card-arrow">↗</span></div>
           <h3>MoonMochi</h3><p class="ticker">$MOCHI <span>· Example token</span></p>
