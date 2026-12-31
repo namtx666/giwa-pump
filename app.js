@@ -71,7 +71,9 @@ document.querySelectorAll(".tab").forEach(tab => {
   });
 });
 document.getElementById("launchButton").addEventListener("click", () => {
-  notify("Launch flow is a preview only. On-chain token creation is not enabled yet.");
+  document.getElementById("launch")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  document.getElementById("verifyConfig4Button")?.focus();
+  notify("Open the read-only Config preflight, review the registered fee terms, then confirm creation in your wallet.");
 });
 document.getElementById("year").textContent = new Date().getFullYear();
 document.getElementById("menuButton").addEventListener("click", () => {
