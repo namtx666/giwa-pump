@@ -88,14 +88,31 @@
     </section>
 
 
+    <section class="integration-section wrap" id="safeConfig">
+      <div class="section-head">
+        <div><div class="eyebrow">01 / SAFER CONFIG</div><h2>Prepare a Config with a <span class="gradient-text">real leftover receiver.</span></h2></div>
+        <span class="demo-label">PREVIEW FIRST · EXPLICIT WALLET CONFIRMATION</span>
+      </div>
+      <p class="hero-lede">Config #4 is immutable and has a zero leftoverReceiver. This tool copies its reviewed economics and curve, changes only leftoverReceiver to the connected Config owner wallet, validates and simulates the new Config, then lets you decide whether to register it. No transaction is sent during preview.</p>
+      <div class="integration-actions">
+        <button class="outline-btn" id="previewSafeConfigButton" type="button">Preview safer Config from #4</button>
+        <button class="primary-btn" id="registerSafeConfigButton" type="button" disabled>Register safer Config (wallet confirmation)</button>
+        <p id="safeConfigMessage" role="status" aria-live="polite">Connect the original Config owner wallet before previewing.</p>
+      </div>
+      <div class="integration-grid" id="safeConfigResults" aria-live="polite"></div>
+    </section>
+
     <section class="integration-section wrap" id="config4Preflight">
       <div class="section-head">
         <div><div class="eyebrow">02 / CONFIG VALIDATION</div><h2>Verify Config <span class="gradient-text">#4.</span></h2></div>
         <span class="demo-label">READ-ONLY · NO WALLET SIGNATURE</span>
       </div>
       <p class="hero-lede">Check the selected Config against the SDK validator, GIWA V4 core deployment, and the reviewed WETH runtime pin. This does not register a Config or create a token.</p>
+      <div class="integration-grid">
+        <label class="integration-card"><small>CONFIG ID TO PREFLIGHT</small><input id="launchConfigId" type="number" min="1" step="1" value="4" autocomplete="off"></label>
+      </div>
       <div class="integration-actions">
-        <button class="outline-btn" id="verifyConfig4Button" type="button">Run Config #4 preflight ↻</button>
+        <button class="outline-btn" id="verifyConfig4Button" type="button">Run selected Config preflight ↻</button>
         <p id="config4Message" role="status" aria-live="polite">Ready to validate Config #4.</p>
       </div>
       <div class="integration-grid" id="config4Results" aria-live="polite"></div>
@@ -103,10 +120,10 @@
 
     <section class="integration-section wrap" id="createToken">
       <div class="section-head">
-        <div><div class="eyebrow">03 / TOKEN ISSUANCE</div><h2>Create with Config <span class="gradient-text">#4.</span></h2></div>
+        <div><div class="eyebrow">03 / TOKEN ISSUANCE</div><h2>Create with selected <span class="gradient-text">Config.</span></h2></div>
         <span class="demo-label">GIWA SEPOLIA · TESTNET</span>
       </div>
-      <p class="hero-lede">Config #4 is checked against the pinned GIWA V4 deployment and static Graduation reserve math. The Builder preference is 1.5%, while Config #4 actually sets a 1.25% curve fee and an 80% creator share of non-protocol fees. These are separate on-chain terms; the app will not silently change them.</p>
+      <p class="hero-lede">The selected Config is checked against the pinned GIWA V4 deployment and static Graduation reserve math. The Builder preference is 1.5%, while Config #4 actually sets a 1.25% curve fee and an 80% creator share of non-protocol fees. These are separate on-chain terms; the app will not silently change them.</p>
       <div class="integration-grid">
         <label class="integration-card"><small>TOKEN NAME</small><input id="tokenName" type="text" maxlength="64" placeholder="e.g. GIWA Community" autocomplete="off"></label>
         <label class="integration-card"><small>TOKEN SYMBOL</small><input id="tokenSymbol" type="text" maxlength="16" placeholder="e.g. GIWA" autocomplete="off"></label>
@@ -124,8 +141,8 @@
         <label class="accept-terms"><input id="acceptConfig4Terms" type="checkbox"> I choose to use Config #4 exactly as registered for this GIWA Sepolia testnet launch, even though it does not implement the 1.5% preference.</label>
       </div>
       <div class="integration-actions">
-        <button class="primary-btn" id="createTokenButton" type="button" disabled aria-disabled="true">Creation blocked — Config #4 recovery review required</button>
-        <p id="launchCreateMessage" role="status" aria-live="polite">Config #4 has a zero leftoverReceiver while a material token remainder is modelled. Static pool funding is not the same as proving recovery of excess tokens. Use a separately reviewed Config with a valid leftover receiver before creating a launch.</p>
+        <button class="primary-btn" id="createTokenButton" type="button" disabled aria-disabled="true">Create token (after safe Config preflight & acceptance)</button>
+        <p id="launchCreateMessage" role="status" aria-live="polite">Run preflight for the selected Config. Creation stays blocked if its leftoverReceiver is zero or its static reserve checks fail.</p>
       </div>
       <div class="integration-grid" id="launchCreateResults" aria-live="polite"></div>
     </section>
