@@ -24,6 +24,7 @@ GIWA PUMP is a preview-first token launchpad for **GIWA Sepolia** using the exac
 - Exact-amount token approvals; approval and swap are separate transactions.
 - ETH-to-WETH wrapping with a separate preview and network-fee estimate.
 - Graduation progress, destination-pool view, migration simulation and explicit migration confirmation.
+- Read-only Creator/Partner surplus-claim and leftover-token withdrawal previews for migrated curves.
 - Local setup and this GIWA Sepolia testnet walkthrough.
 
 ## Important fee choice
@@ -86,17 +87,18 @@ The Vite base path is configured for GitHub Pages at `/giwa-pump/`.
 
 1. Install dependencies and start the app with `npm run dev`.
 2. Connect OKX Wallet and switch to GIWA Sepolia (chain ID 91342).
-3. In the Config #4 panel, run **Read-only preflight**. This checks the pinned deployment, Config hash, WETH runtime and static reserve budget. It sends no transaction.
-4. Review the fee mismatch. Tick the acceptance box only if you accept Config #4's actual 1.25% curve fee and registered fee split. If you require 1.5%, stop and register/review a matching Config first.
-5. In **Prepare a safer Config**, connect the original Config #4 owner wallet, preview the clone and review the new leftover receiver, fee terms, static reserve math and estimated gas. Only if correct, choose **Register safer Config** and explicitly confirm in the wallet. This registers a new immutable Config; it does not create a token.
-6. Enter the new Config ID in the preflight panel and run the selected-Config check. Creation remains blocked if the leftover receiver is zero or static reserve checks fail.
+3. In **Prepare a safer Config**, connect the original Config #4 owner wallet, preview the clone and review the new leftover receiver, unchanged fee terms, static reserve math and estimated gas.
+4. Only if the preview is correct, choose **Register safer Config** and explicitly confirm in the wallet. This registers a new immutable Config; it does not create a token.
+5. Enter the new Config ID in the selected-Config preflight panel and run the check. Creation remains blocked if the leftover receiver is zero, the curve model is unsupported, or static reserve checks fail.
+6. Review the fee mismatch. The cloned Config retains the 1.25% curve fee and 80% Creator share of non-protocol fees; it does not implement the preferred 1.5%.
 7. Accept the displayed fee terms, enter token name, symbol and metadata URI, review the transaction plan and estimated network fee, then explicitly confirm token creation in the wallet.
 8. After the receipt is parsed and verified, the app loads the created curve. The Discover section also reads recent `LaunchCreated` events from the pinned factory.
 9. If the quote asset is WETH, use **Preview & wrap ETH → WETH**. Wrapping is separate from buying.
 10. To trade, load a verified token/curve, choose Buy or Sell, enter the amount and click **Quote & simulate**. Review expected output, minimum output, curve fee, estimated gas and network fee.
 11. If allowance is insufficient, approve only the exact amount. Quote again, then explicitly confirm the swap in your wallet.
 12. Refresh Graduation status. Only when the curve reports `ReadyToMigrate` does the separate migration control become available. Review its simulation and estimated fee before confirming.
-13. Save transaction hashes and token/curve addresses. Do not repeat a transaction while its receipt status is unresolved.
+13. After migration, open **Creator & Partner recovery**, enter the curve address and preview quote-surplus and leftover-token recovery. These are read-only checks; claim/withdraw transactions require a separate explicit wallet action and receipt reconciliation.
+14. Save transaction hashes and token/curve addresses. Do not repeat a transaction while its receipt status is unresolved.
 
 ## Safety
 
