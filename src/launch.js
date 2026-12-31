@@ -87,6 +87,7 @@ function getProvider() {
 button?.addEventListener('click', async () => {
   button.disabled = true;
   results.replaceChildren();
+  let submittedHash;
 
   try {
     const name = nameInput.value.trim();
@@ -169,16 +170,17 @@ button?.addEventListener('click', async () => {
     if (latestNonce !== pendingNonce) {
       throw new Error('This wallet has a pending transaction. Reconcile it before creating a token.');
     }
-    if (balance < transaction.value) throw new Error('Wallet balance cannot cover the configured native creation fee and gas.');
+    if (balance < txValue) throw new Error('Wallet balance cannot cover the configured native creation fee and gas.');
     await client.call({
       account,
       to: contracts.factory,
       data: transaction.data,
-      value: transaction.value,
+      value: txValue,
       blockNumber,
     });
 
-    const feeEth = formatUnits(transaction.value, 18);
+    const txValue = transaction.value ?? 0n;
+    const feeEth = formatUnits(txValue, 18);
     const confirmed = window.confirm(
       `Create token on GIWA Sepolia?\n\nName: ${name}\nSymbol: ${symbol}\nConfig: #4\nDecimals: ${tokenDecimals}\nPool creation fee: ${feeEth} ETH\n\nThe wallet will ask you to review and sign one transaction. No first buy is included.`
     );
@@ -194,15 +196,17 @@ button?.addEventListener('click', async () => {
       chain,
       to: contracts.factory,
       data: transaction.data,
-      value: transaction.value,
+      value: txValue,
       nonce: pendingNonce,
     });
+    submittedHash = hash;
+    addResult('Submitted transaction', hash, `https://sepolia-explorer.giwa.io/tx/${hash}`);
     showMessage(`Transaction submitted: ${hash}. Waiting for confirmation…`);
 
     const receipt = await client.waitForTransactionReceipt({
       hash,
       retryCount: 0,
-      timeout: 120_000,
+      timeout: 600_000,
       pollingInterval: 6_000,
       confirmations: 13,
     });
@@ -231,7 +235,11 @@ button?.addEventListener('click', async () => {
     addResult('Creator', created.creator);
     showMessage('Token and bonding curve created and verified from the confirmed receipt.');
   } catch (error) {
-    showMessage(error?.shortMessage || error?.message || 'Token creation failed. Check the wallet and network.', true);
+    if (submittedHash) {
+      showMessage(`Transaction was already submitted: ${submittedHash}. Do NOT submit again. Check the explorer and reconcile its receipt before retrying. Details: ${error?.shortMessage || error?.message || 'confirmation unavailable'}`, true);
+    } else {
+      showMessage(error?.shortMessage || error?.message || 'Token creation failed before submission. Check the wallet and network.', true);
+    }
   } finally {
     button.disabled = false;
   }
