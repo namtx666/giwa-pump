@@ -58,6 +58,9 @@ for (const name of ['tokenForCurve', 'curveForToken']) {
 for (const name of ['swapExactInput', 'migrate']) {
   if (!curveFunctions.has(name)) throw new Error(`SDK curve ABI is missing ${name}`);
 }
+const swapFunction = sdk.ammoraLaunchPoolV4Abi.find(item => item.type === 'function' && item.name === 'swapExactInput');
+console.log('swapExactInput ABI inputs:', swapFunction.inputs.map(input => input.name + ':' + input.type).join(', '));
+
 if (typeof sdk.AMMORA_FEE_POLICY_VERSION !== 'string') {
   throw new Error('SDK 0.4.4 is missing AMMORA_FEE_POLICY_VERSION.');
 }
