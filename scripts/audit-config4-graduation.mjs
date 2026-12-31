@@ -156,22 +156,41 @@ if (leftoverBaseMinimum < 0n || leftoverBaseMaximum < leftoverBaseMinimum) {
   fail('Modelled curve sale, destination LP and locked vesting exceed total supply.');
 }
 
-const boundaryMath = [-1n, 0n, 1n].map((delta) => {
-  const candidateThreshold = config.migrationQuoteThreshold + delta;
-  const candidateCurve = buildSingleSegmentCurve(config.startSqrtPrice, curveBaseCapacity, candidateThreshold);
-  if (candidateCurve.length !== 1 || candidateCurve[0].liquidity <= 0n) {
-    fail(`SDK curve math failed for threshold delta ${delta.toString()} raw units.`);
+function priceForQuoteThreshold(targetQuote) {
+  let low = segment.lowerSqrtPrice;
+  let high = segment.upperSqrtPrice;
+  while (low <= high) {
+    const mid = (low + high) >> 1n;
+    const amounts = concentratedAmountsForLiquidity({
+      sqrtPriceX64: mid,
+      sqrtMinPriceX64: segment.lowerSqrtPrice,
+      sqrtMaxPriceX64: segment.upperSqrtPrice,
+    }, segment.liquidity, false);
+    if (amounts.quoteAmount < targetQuote) low = mid + 1n;
+    else high = mid - 1n;
   }
+  if (low > segment.upperSqrtPrice) fail(`Quote target ${targetQuote.toString()} is beyond the curve segment.`);
+  const amounts = concentratedAmountsForLiquidity({
+    sqrtPriceX64: low,
+    sqrtMinPriceX64: segment.lowerSqrtPrice,
+    sqrtMaxPriceX64: segment.upperSqrtPrice,
+  }, segment.liquidity, false);
+  return { sqrtPriceX64: low, baseRemaining: amounts.baseAmount, quoteAtPrice: amounts.quoteAmount };
+}
+const boundaryMath = [-1n, 0n, 1n].map((delta) => {
+  const target = config.migrationQuoteThreshold + delta;
+  const result = priceForQuoteThreshold(target);
   return {
     thresholdDeltaRaw: delta.toString(),
-    thresholdRaw: candidateThreshold.toString(),
-    upperSqrtPriceX64: candidateCurve[0].upperSqrtPrice.toString(),
-    liquidity: candidateCurve[0].liquidity.toString(),
+    targetQuoteRaw: target.toString(),
+    sqrtPriceX64: result.sqrtPriceX64.toString(),
+    quoteAtPriceRaw: result.quoteAtPrice.toString(),
+    baseRemainingRaw: result.baseRemaining.toString(),
   };
 });
-if (BigInt(boundaryMath[0].upperSqrtPriceX64) > BigInt(boundaryMath[1].upperSqrtPriceX64)
-  || BigInt(boundaryMath[1].upperSqrtPriceX64) > BigInt(boundaryMath[2].upperSqrtPriceX64)) {
-  fail('SDK curve boundary math is not monotonic at threshold -1 / exact / +1 raw units.');
+if (BigInt(boundaryMath[0].sqrtPriceX64) > BigInt(boundaryMath[1].sqrtPriceX64)
+  || BigInt(boundaryMath[1].sqrtPriceX64) > BigInt(boundaryMath[2].sqrtPriceX64)) {
+  fail('SDK Q64.64 price mapping is not monotonic at threshold -1 / exact / +1 raw units.');
 }
 
 const [quoteSymbol, quoteDecimals] = await Promise.all([
@@ -241,7 +260,7 @@ const report = {
   limits: [
     'This is a read-only, block-pinned Config and static reserve calculation.',
     'It does not simulate migration against a live launch curve: Config #4 has no token/curve launch receipt yet.',
-    'Adjacent threshold probes exercise SDK curve math only; they are not deployed-adapter boundary tests.',
+    'Adjacent threshold probes exercise SDK Q64.64 price math only; they are not deployed-adapter boundary tests.',
     'The base sold at the quote threshold is an SDK math model from the configured segment, not a live terminal-fill receipt.',
     'It does not certify the deployed Graduation adapter at a real terminal-fill state.',
   ],
