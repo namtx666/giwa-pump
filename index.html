@@ -139,6 +139,13 @@
       </div>
       <div class="integration-grid" id="curveDetails" aria-live="polite"></div>
       <div class="integration-grid">
+        <label class="integration-card"><small>WRAP ETH TO WETH (QUOTE ASSET)</small><input id="wrapEthAmount" type="text" inputmode="decimal" placeholder="0.0" autocomplete="off"></label>
+      </div>
+      <div class="integration-actions">
+        <button class="outline-btn" id="wrapEthButton" type="button" disabled>Preview & wrap ETH → WETH</button>
+        <p>Wrap is a separate transaction. The app estimates gas and asks for confirmation before opening your wallet.</p>
+      </div>
+      <div class="integration-grid">
         <label class="integration-card"><small>TRADE DIRECTION</small><select id="tradeDirection"><option value="buy">Buy token with quote asset</option><option value="sell">Sell token for quote asset</option></select></label>
         <label class="integration-card"><small>AMOUNT IN</small><input id="tradeAmount" type="text" inputmode="decimal" placeholder="0.0" autocomplete="off"></label>
       </div>
