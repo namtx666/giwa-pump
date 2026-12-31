@@ -30,6 +30,8 @@ jobs:
         run: npm install
       - name: Audit pinned Ammora SDK
         run: npm run audit:sdk
+      - name: Audit Config #4 Graduation reserves (read-only)
+        run: npm run audit:config4
       - name: Build
         run: npm run build
       - name: Upload Pages artifact
