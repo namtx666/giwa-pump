@@ -159,8 +159,9 @@ const [quoteSymbol, quoteDecimals] = await Promise.all([
 ]);
 if (quoteSymbol !== 'WETH' || quoteDecimals !== 18) fail('Pinned quote token metadata is not WETH/18.');
 
+const leftoverBlocked = leftoverBase > 0n && /^0x0{40}$/i.test(config.leftoverReceiver);
 const report = {
-  status: 'static_config_and_reserve_math_passed',
+  status: leftoverBlocked ? 'blocked_unqualified' : 'static_config_and_reserve_math_passed',
   blockNumber: blockNumber.toString(),
   configId: CONFIG_ID.toString(),
   configHash: entry.configHash,
@@ -189,10 +190,8 @@ const report = {
     lockedVestingRaw: lockedBase.toString(),
     lockedVestingTokens: formatUnits(lockedBase, config.tokenDecimals),
     migrationBaseThresholdRaw: config.migrationBaseThreshold.toString(),
-    lockedVestingRaw: lockedBase.toString(),
-    leftoverBaseRaw: leftoverBase.toString(),
-    leftoverReceiver: config.leftoverReceiver,
-    totalReconciledRaw: (curveBaseCapacity + destination.baseAmount + lockedBase + leftoverBase).toString(),
+    creatorPermanentLockedBps: config.liquidityDistribution.creatorPermanentLockedBps,
+    totalReconciledRaw: (curveBaseSoldAtThreshold + destination.baseAmount + lockedBase + leftoverBase).toString(),
   },
   curve: {
     lowerSqrtPriceX64: segment.lowerSqrtPrice.toString(),
@@ -222,6 +221,6 @@ const report = {
   ],
 };
 console.log(asJson(report));
-if (leftoverBase > 0n && /^0x0{40}$/i.test(config.leftoverReceiver)) {
+if (leftoverBlocked) {
   fail('Config leaves base-token inventory after the modelled graduation fill but config.leftoverReceiver is the zero address. Confirm the contract handling before launch.');
 }
