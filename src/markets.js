@@ -5,7 +5,7 @@ import {
   resolveAmmoraFinalizedHead, verifyAmmoraV4CoreAtBlock,
 } from '@ammora-protocol/sdk';
 import {
-  createPublicClient, createWalletClient, custom, defineChain, encodeFunctionData,
+  createPublicClient, createWalletClient, custom, decodeEventLog, defineChain, encodeFunctionData,
   erc20Abi, formatUnits, getAddress, http, isAddress, parseUnits,
 } from 'viem';
 
@@ -56,11 +56,12 @@ async function verify(b) {
   }, b);
 }
 async function info(address, b) {
-  const [symbol, decimals] = await Promise.all([
+  const [name, symbol, decimals] = await Promise.all([
+    client.readContract({ address, abi: erc20Abi, functionName: 'name', blockNumber: b }).catch(() => 'Token'),
     client.readContract({ address, abi: erc20Abi, functionName: 'symbol', blockNumber: b }),
     client.readContract({ address, abi: erc20Abi, functionName: 'decimals', blockNumber: b }),
   ]);
-  return { address, symbol, decimals: Number(decimals) };
+  return { address, name, symbol, decimals: Number(decimals) };
 }
 async function loadCurve() {
   loadBtn.disabled = true; quoteBtn.disabled = true; approveBtn.disabled = true; sendBtn.disabled = true; graduateBtn.disabled = true; pending = null;
@@ -246,6 +247,132 @@ async function graduate() {
   } catch (e) { say(e.shortMessage || e.message || 'Migration thất bại.', true); }
   finally { graduateBtn.disabled = !state || state.status !== 2; }
 }
+const feedContainer = document.getElementById('launchFeed');
+const feedStatus = document.getElementById('launchStatus');
+const refreshLaunchesButton = document.getElementById('refreshLaunchesButton');
+const launchCreatedAbi = ammoraLaunchFactoryV4Abi.find(item => item.type === 'event' && item.name === 'LaunchCreated');
+const LAUNCH_CREATED_TOPIC = '0x0d8c51804d67b6aa256e855176d3b6f5d0cc3657138b63947cc9eb5a1908d00a';
+const LAUNCH_DEPLOYMENT_BLOCK = 36220000n;
+const EXPLORER_API = 'https://sepolia-explorer.giwa.io/api';
+
+function addLaunchCard(item, tokenInfo, curveState, progressBps) {
+  const card = document.createElement('article');
+  card.className = 'market-card';
+  card.dataset.kind = 'all';
+  const top = document.createElement('div'); top.className = 'coin-top';
+  const icon = document.createElement('div'); icon.className = 'coin-icon violet'; icon.textContent = 'G';
+  const tag = document.createElement('span'); tag.className = 'tag';
+  tag.textContent = curveState.status === 1 ? 'ACTIVE CURVE' : curveState.status === 2 ? 'READY TO MIGRATE' : curveState.status === 3 ? 'GRADUATED' : 'UNKNOWN';
+  const arrow = document.createElement('a'); arrow.className = 'card-arrow'; arrow.href = 'https://sepolia-explorer.giwa.io/tx/' + item.txHash;
+  arrow.target = '_blank'; arrow.rel = 'noopener noreferrer'; arrow.textContent = '↗';
+  top.append(icon, tag, arrow);
+  const heading = document.createElement('h3'); heading.textContent = tokenInfo.name + ' (' + tokenInfo.symbol + ')';
+  const ticker = document.createElement('p'); ticker.className = 'ticker'; ticker.textContent = '$' + tokenInfo.symbol + ' · Config #' + item.configId;
+  const details = document.createElement('div'); details.className = 'card-bottom';
+  const infoBlock = document.createElement('div');
+  const small = document.createElement('small'); small.textContent = 'GRADUATION';
+  const strong = document.createElement('b'); strong.textContent = (progressBps / 100).toFixed(2) + '%';
+  infoBlock.append(small, strong);
+  const reserveBlock = document.createElement('div');
+  const reserveSmall = document.createElement('small'); reserveSmall.textContent = 'QUOTE RESERVE';
+  const reserveStrong = document.createElement('b'); reserveStrong.textContent = formatUnits(curveState.quoteReserve, quoteToken.decimals) + ' ' + quoteToken.symbol;
+  reserveBlock.append(reserveSmall, reserveStrong);
+  details.append(infoBlock, reserveBlock);
+  const addresses = document.createElement('div'); addresses.className = 'launch-addresses';
+  const tokenLink = document.createElement('a'); tokenLink.href = 'https://sepolia-explorer.giwa.io/address/' + item.token; tokenLink.target = '_blank'; tokenLink.rel = 'noopener noreferrer'; tokenLink.textContent = 'Token ' + item.token.slice(0,6) + '…' + item.token.slice(-4);
+  const curveLink = document.createElement('a'); curveLink.href = 'https://sepolia-explorer.giwa.io/address/' + item.curve; curveLink.target = '_blank'; curveLink.rel = 'noopener noreferrer'; curveLink.textContent = 'Curve ' + item.curve.slice(0,6) + '…' + item.curve.slice(-4);
+  addresses.append(tokenLink, curveLink);
+  const trade = document.createElement('button'); trade.className = 'outline-btn'; trade.type = 'button'; trade.textContent = 'Load for trading';
+  trade.addEventListener('click', () => {
+    curveInput.value = item.curve;
+    loadCurve();
+    document.getElementById('tradeAndGraduation')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  card.append(top, heading, ticker, details, addresses, trade);
+  feedContainer.append(card);
+}
+
+async function discoverLaunches() {
+  if (!feedContainer || !feedStatus || !launchCreatedAbi) return;
+  if (refreshLaunchesButton) refreshLaunchesButton.disabled = true;
+  feedContainer.replaceChildren();
+  feedStatus.textContent = 'Reading LaunchCreated events from GIWA Explorer…';
+  try {
+    const b = await block();
+    await verify(b.number);
+    const url = EXPLORER_API + '?module=logs&action=getLogs&address=' + launch.factory
+      + '&fromBlock=' + LAUNCH_DEPLOYMENT_BLOCK.toString() + '&toBlock=latest&topic0=' + LAUNCH_CREATED_TOPIC;
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('GIWA Explorer HTTP ' + response.status);
+    const payload = await response.json();
+    if (payload.status !== '1' || !Array.isArray(payload.result)) {
+      if (payload.status === '0' && String(payload.result).toLowerCase().includes('no records')) {
+        feedStatus.textContent = 'No LaunchCreated events were returned by the Explorer.';
+        return;
+      }
+      throw new Error('Explorer logs API did not return a valid LaunchCreated list.');
+    }
+    const unique = new Map();
+    for (const log of payload.result) {
+      const decoded = decodeEventLog({ abi: [launchCreatedAbi], data: log.data, topics: log.topics });
+      const args = decoded.args;
+      const event = {
+        token: getAddress(args.token), curve: getAddress(args.curve), creator: getAddress(args.creator),
+        configId: args.configId, configHash: args.configHash, metadataURI: args.metadataURI || '',
+        blockNumber: BigInt(log.blockNumber), txHash: log.transactionHash,
+      };
+      if (event.blockNumber <= b.number) unique.set(event.curve.toLowerCase(), event);
+    }
+    const launches = [...unique.values()].sort((a, z) => a.blockNumber > z.blockNumber ? -1 : 1);
+    const recent = launches.slice(0, 8);
+    if (!recent.length) {
+      feedStatus.textContent = 'No confirmed launches found for this factory at the selected snapshot.';
+      return;
+    }
+    feedStatus.textContent = 'Found ' + launches.length + ' launch event(s). Verifying the latest ' + recent.length + ' at block ' + b.number + '…';
+    const [metadata] = await Promise.all([
+      Promise.all(recent.map(item => info(item.token, b.number))),
+    ]);
+    for (let i = 0; i < recent.length; i += 1) {
+      const item = recent[i], tokenInfo = metadata[i];
+      try {
+        const sdk = new AmmoraV4LaunchCurveClient(client, item.curve, {
+          launchFactory: launch.factory, feePolicy: launch.feePolicy,
+        });
+        const curveState = await sdk.getStateAtBlock(b.number);
+        const factoryToken = await client.readContract({
+          address: launch.factory, abi: ammoraLaunchFactoryV4Abi,
+          functionName: 'tokenForCurve', args: [item.curve], blockNumber: b.number,
+        });
+        if (curveState.asOfBlock !== b.number || factoryToken.toLowerCase() !== item.token.toLowerCase()
+          || curveState.baseToken.toLowerCase() !== item.token.toLowerCase()
+          || curveState.feePolicy.toLowerCase() !== launch.feePolicy.toLowerCase()
+          || curveState.feePolicyVersion !== AMMORA_FEE_POLICY_VERSION) {
+          throw new Error('Factory/fee-policy verification mismatch');
+        }
+        const current = curveState.migrationQuoteThreshold !== 0n ? curveState.quoteReserve : curveState.sqrtPrice;
+        const target = curveState.migrationQuoteThreshold !== 0n ? curveState.migrationQuoteThreshold : curveState.migrationSqrtPrice;
+        const progress = curveState.status >= 2 || current >= target ? 10000
+          : target === 0n ? 0 : Number(current * 10000n / target);
+        addLaunchCard(item, tokenInfo, curveState, progress);
+      } catch (error) {
+        const card = document.createElement('article'); card.className = 'market-card';
+        const heading = document.createElement('h3'); heading.textContent = tokenInfo.name + ' (' + tokenInfo.symbol + ')';
+        const note = document.createElement('p'); note.textContent = 'Curve could not be authenticated at this snapshot: ' + (error?.shortMessage || error?.message || 'read failed');
+        const link = document.createElement('a'); link.href = 'https://sepolia-explorer.giwa.io/address/' + item.curve;
+        link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Inspect curve';
+        card.append(heading, note, link); feedContainer.append(card);
+      }
+    }
+    feedStatus.textContent = 'Found ' + launches.length + ' confirmed LaunchCreated events · showing ' + recent.length + ' authenticated recent curves · snapshot block ' + b.number + '.';
+  } catch (error) {
+    feedStatus.textContent = 'Live launch discovery failed: ' + (error?.shortMessage || error?.message || 'Explorer unavailable') + '. You can still paste a token/curve address below.';
+  } finally {
+    if (refreshLaunchesButton) refreshLaunchesButton.disabled = false;
+  }
+}
+
+refreshLaunchesButton?.addEventListener('click', discoverLaunches);
 loadBtn?.addEventListener('click', loadCurve);
 quoteBtn?.addEventListener('click', quoteTrade);
 approveBtn?.addEventListener('click', approveTrade);
@@ -255,3 +382,6 @@ graduateBtn?.addEventListener('click', graduate);
 window.addEventListener('giwa-pump-launch-created', event => {
   if (event.detail?.curve) { curveInput.value = event.detail.curve; loadCurve(); }
 });
+
+// Discover recent live launches from the pinned factory; reads only, no wallet signature.
+discoverLaunches();
