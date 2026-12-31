@@ -9,6 +9,8 @@ if (packageJson.version !== '0.4.4') {
 const sdk = await import('@ammora-protocol/sdk');
 const requiredFunctions = [
   'assertAmmoraV4Config',
+  'buildSingleSegmentCurve',
+  'concentratedDepositQuote',
   'buildCreateAmmoraV4Launch',
   'getAmmoraV4ConfigAtBlock',
   'parseAmmoraV4LaunchCreatedReceipt',
@@ -20,8 +22,11 @@ for (const name of requiredFunctions) {
     throw new Error(`SDK 0.4.4 is missing required function export: ${name}`);
   }
 }
+if (!sdk.AmmoraV4MigrationMode || typeof sdk.AmmoraV4MigrationMode.Concentrated !== 'number') {
+  throw new Error('SDK 0.4.4 is missing the V4 Concentrated migration mode enum.');
+}
 if (!sdk.giwaSepoliaAutoRoute || !sdk.giwaSepoliaAutoRouteDeployment) {
   throw new Error('SDK 0.4.4 is missing the GIWA Sepolia auto-route deployment catalog.');
 }
-console.log('Ammora SDK audit passed: exact version 0.4.4 and required launch/deployment exports are present.');
+console.log('Ammora SDK audit passed: exact version 0.4.4 and required launch, curve-budget, concentrated-liquidity and deployment exports are present.');
 console.log('This check validates package identity and exports only; it does not qualify Graduation reserve math.');
