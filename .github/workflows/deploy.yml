@@ -28,6 +28,8 @@ jobs:
           node-version: 24
       - name: Install dependencies
         run: npm install
+      - name: Audit pinned Ammora SDK
+        run: npm run audit:sdk
       - name: Build
         run: npm run build
       - name: Upload Pages artifact
