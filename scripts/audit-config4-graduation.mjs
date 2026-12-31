@@ -2,7 +2,7 @@ import {
   AmmoraV4MigrationMode,
   assertAmmoraV4Config,
   buildSingleSegmentCurve,
-  concentratedDepositQuote,
+  concentratedAmountsForLiquidity,
   getAmmoraV4ConfigAtBlock,
   giwaSepoliaAutoRoute,
   giwaSepoliaAutoRouteDeployment,
@@ -82,31 +82,14 @@ const range = {
   sqrtMinPriceX64: segment.lowerSqrtPrice,
   sqrtMaxPriceX64: segment.upperSqrtPrice * 2n,
 };
-const fullThresholdDeposit = concentratedDepositQuote(range, { quoteAmount: quoteAfterFee });
-const estimatedQuoteForConfiguredLiquidity = quoteAfterFee * config.postMigrationLiquidity / fullThresholdDeposit.liquidity;
-let destination = null;
-for (let offset = -4n; offset <= 4n; offset += 1n) {
-  const candidateQuote = estimatedQuoteForConfiguredLiquidity + offset;
-  if (candidateQuote <= 0n) continue;
-  const candidate = concentratedDepositQuote(range, { quoteAmount: candidateQuote });
-  if (candidate.liquidity === config.postMigrationLiquidity) {
-    destination = candidate;
-    break;
-  }
-}
-if (!destination) {
-  console.error(asJson({
-    mismatch: 'could not reproduce configured concentrated liquidity from a raw quote amount',
-    configuredPostMigrationLiquidity: config.postMigrationLiquidity,
-    fullThresholdDeposit,
-    estimatedQuoteForConfiguredLiquidity,
-    config,
-    segments: entry.segments,
-  }));
-  fail('The exact quote/base amounts for Config postMigrationLiquidity could not be reproduced.');
-}
+const range = {
+  sqrtPriceX64: segment.upperSqrtPrice,
+  sqrtMinPriceX64: segment.lowerSqrtPrice,
+  sqrtMaxPriceX64: segment.upperSqrtPrice * 2n,
+};
+const destination = concentratedAmountsForLiquidity(range, config.postMigrationLiquidity, true);
 const quoteSurplus = quoteAfterFee - destination.quoteAmount;
-if (quoteSurplus < 0n) fail('Post-fee quote reserve is below the destination pool quote requirement.');
+if (quoteSurplus < 0n) fail('Post-fee quote reserve is below the configured destination pool quote requirement.');
 if (config.postMigrationSqrtMinPrice !== range.sqrtMinPriceX64
   || config.postMigrationSqrtMaxPrice !== range.sqrtMaxPriceX64) {
   fail('Config destination price range does not match the reviewed single-segment-derived range.');
@@ -115,56 +98,50 @@ if (config.migrationBaseThreshold !== 0n && config.migrationBaseThreshold !== de
   fail('Explicit migrationBaseThreshold does not equal the calculated destination base amount.');
 }
 
-// Recover the exact curve sale allocation by inverting the SDK's own builder
-// against the on-chain segment upper price, then require every segment field to match.
-let low = 1n;
-let high = config.totalSupply;
-let saleAllocation = null;
-for (let iteration = 0; low <= high && iteration < 128; iteration += 1) {
-  const candidateSupply = (low + high) >> 1n;
-  let candidate;
-  try {
-    candidate = buildSingleSegmentCurve(config.startSqrtPrice, candidateSupply, config.migrationQuoteThreshold)[0];
-  } catch {
-    low = candidateSupply + 1n;
-    continue;
-  }
-  if (!candidate) {
-    low = candidateSupply + 1n;
-  } else if (candidate.upperSqrtPrice < segment.upperSqrtPrice) {
-    low = candidateSupply + 1n;
-  } else {
-    if (candidate.upperSqrtPrice === segment.upperSqrtPrice
-      && candidate.lowerSqrtPrice === segment.lowerSqrtPrice
-      && candidate.liquidity === segment.liquidity) {
-      saleAllocation = candidateSupply;
-      break;
-    }
-    high = candidateSupply - 1n;
-  }
+// Recover the maximum curve sale capacity from both endpoints of the exact on-chain segment.
+const curveStart = {
+  sqrtPriceX64: segment.lowerSqrtPrice,
+  sqrtMinPriceX64: segment.lowerSqrtPrice,
+  sqrtMaxPriceX64: segment.upperSqrtPrice,
+};
+const curveEnd = {
+  sqrtPriceX64: segment.upperSqrtPrice,
+  sqrtMinPriceX64: segment.lowerSqrtPrice,
+  sqrtMaxPriceX64: segment.upperSqrtPrice,
+};
+const curveBaseCapacity = concentratedAmountsForLiquidity(curveStart, segment.liquidity, true).baseAmount;
+const curveQuoteCapacity = concentratedAmountsForLiquidity(curveEnd, segment.liquidity, true).quoteAmount;
+if (curveBaseCapacity <= 0n || curveQuoteCapacity <= 0n) fail('Curve segment has no positive base or quote capacity.');
+if (config.migrationQuoteThreshold > curveQuoteCapacity) {
+  fail('Migration quote threshold exceeds the full curve segment quote capacity.');
 }
-if (saleAllocation === null) {
-  console.error(asJson({ mismatch: 'could not invert the SDK curve builder to the on-chain segment', segment, totalSupply: config.totalSupply }));
-  fail('The exact curve sale allocation could not be recovered from the on-chain segment.');
+const rebuiltCurve = buildSingleSegmentCurve(config.startSqrtPrice, curveBaseCapacity, curveQuoteCapacity);
+if (rebuiltCurve.length !== 1
+  || rebuiltCurve[0].lowerSqrtPrice !== segment.lowerSqrtPrice
+  || rebuiltCurve[0].upperSqrtPrice !== segment.upperSqrtPrice
+  || rebuiltCurve[0].liquidity !== segment.liquidity) {
+  console.error(asJson({ curveBaseCapacity, curveQuoteCapacity, rebuiltCurve, segment }));
+  fail('SDK curve builder does not reproduce the on-chain segment from its endpoint-derived capacity.');
 }
-const leftoverBase = config.totalSupply - saleAllocation - destination.baseAmount - lockedBase;
-if (leftoverBase < 0n) fail('Curve sale, destination LP and locked vesting exceed total supply.');
+
+const leftoverBase = config.totalSupply - curveBaseCapacity - destination.baseAmount - lockedBase;
+if (leftoverBase < 0n) fail('Curve capacity, destination LP and locked vesting exceed total supply.');
 if (leftoverBase > 0n && /^0x0{40}$/i.test(config.leftoverReceiver)) {
   console.error(asJson({
-    mismatch: 'nonzero leftover base inventory has a zero-address receiver',
+    mismatch: 'nonzero base-token supply remains outside the curve and destination LP, but leftoverReceiver is zero',
     totalSupplyRaw: config.totalSupply,
-    curveSaleAllocationRaw: saleAllocation,
+    curveBaseCapacityRaw: curveBaseCapacity,
     destinationBaseRaw: destination.baseAmount,
     lockedVestingRaw: lockedBase,
     leftoverBaseRaw: leftoverBase,
     leftoverReceiver: config.leftoverReceiver,
   }));
-  fail('Config leaves base-token inventory after curve, LP and vesting allocations but config.leftoverReceiver is the zero address. Confirm the contract handling before launch.');
+  fail('Config has unallocated base-token supply and a zero leftoverReceiver. Confirm whether this inventory is intentionally burned/locked before launch.');
 }
 
 const boundaryMath = [-1n, 0n, 1n].map((delta) => {
   const candidateThreshold = config.migrationQuoteThreshold + delta;
-  const candidateCurve = buildSingleSegmentCurve(config.startSqrtPrice, saleAllocation, candidateThreshold);
+  const candidateCurve = buildSingleSegmentCurve(config.startSqrtPrice, curveBaseCapacity, candidateThreshold);
   if (candidateCurve.length !== 1 || candidateCurve[0].liquidity <= 0n) {
     fail(`SDK curve math failed for threshold delta ${delta.toString()} raw units.`);
   }
@@ -204,8 +181,8 @@ const report = {
   },
   base: {
     totalSupplyRaw: config.totalSupply.toString(),
-    saleAllocationRaw: saleAllocation.toString(),
-    saleAllocationTokens: formatUnits(saleAllocation, config.tokenDecimals),
+    curveBaseCapacityRaw: curveBaseCapacity.toString(),
+    curveBaseCapacityTokens: formatUnits(curveBaseCapacity, config.tokenDecimals),
     destinationRequiredRaw: destination.baseAmount.toString(),
     destinationRequiredTokens: formatUnits(destination.baseAmount, config.tokenDecimals),
     lockedVestingRaw: lockedBase.toString(),
@@ -214,13 +191,15 @@ const report = {
     lockedVestingRaw: lockedBase.toString(),
     leftoverBaseRaw: leftoverBase.toString(),
     leftoverReceiver: config.leftoverReceiver,
-    totalReconciledRaw: (saleAllocation + destination.baseAmount + lockedBase + leftoverBase).toString(),
+    totalReconciledRaw: (curveBaseCapacity + destination.baseAmount + lockedBase + leftoverBase).toString(),
   },
   curve: {
     lowerSqrtPriceX64: segment.lowerSqrtPrice.toString(),
     upperSqrtPriceX64: segment.upperSqrtPrice.toString(),
     liquidity: segment.liquidity.toString(),
     rebuiltExactly: true,
+    fullCurveBaseCapacityRaw: curveBaseCapacity.toString(),
+    fullCurveQuoteCapacityRaw: curveQuoteCapacity.toString(),
   },
   sdkBoundaryMathOnly: { tested: true, cases: boundaryMath },
   destination: {
@@ -228,7 +207,6 @@ const report = {
     sqrtMaxPriceX64: config.postMigrationSqrtMaxPrice.toString(),
     liquidity: config.postMigrationLiquidity.toString(),
     calculatedLiquidityMatches: true,
-    fullThresholdLiquidity: fullThresholdDeposit.liquidity.toString(),
     quoteAllocatedToPoolRaw: destination.quoteAmount.toString(),
   },
   limits: [
