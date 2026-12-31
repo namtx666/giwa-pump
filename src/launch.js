@@ -95,6 +95,9 @@ button?.addEventListener('click', async () => {
     if (!window.giwaPumpConfig4Preflight || window.giwaPumpConfig4Preflight.configHash?.toLowerCase() !== EXPECTED_CONFIG_HASH) {
       throw new Error('Run the read-only Config #4 preflight again before creating a token.');
     }
+    if (window.giwaPumpConfig4Preflight.createAllowed !== true) {
+      throw new Error(window.giwaPumpConfig4Preflight.createBlockedReason || 'Creation is blocked until Config #4 has a verified non-zero leftover receiver.');
+    }
     if (!acceptConfig4Terms?.checked) throw new Error('You must explicitly accept Config #4 actual fee terms before proceeding.');
     const name = nameInput.value.trim();
     const symbol = symbolInput.value.trim();
