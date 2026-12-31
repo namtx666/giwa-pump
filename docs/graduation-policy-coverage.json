@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "policy": "GIWA Sepolia V4 auto-route Config #4",
+  "status": "blocked_unqualified",
+  "reviewedIdentity": {
+    "chainId": 91342,
+    "registry": "0x6d043014972b87406C4757a5f2d655A24e0b0aF9",
+    "factory": "0x35353a2Dab7426EcCAe6f5FB267702a542ab68fA",
+    "configId": 4,
+    "configHash": "0xec0f91c5bf2943454abdc139170e5ea204a38fc1e102541a6a27224ec881a293",
+    "referenceBlock": 45362969,
+    "quoteAsset": "0x4200000000000000000000000000000000000006",
+    "quoteSymbol": "WETH",
+    "quoteDecimals": 18,
+    "totalSupplyRaw": "2000000000000000",
+    "tokenDecimals": 9,
+    "totalSupplyHuman": "2000000",
+    "cliffFeeBps": 125,
+    "creatorShareOfNonProtocolBps": 8000,
+    "poolCreationFeeRaw": "0",
+    "migrationQuoteThresholdRaw": "500000000000000",
+    "migrationBaseThresholdRaw": "0",
+    "migrationMode": 0,
+    "postMigrationFeeBps": 100
+  },
+  "knownFacts": [
+    "User-provided validation report states SDK Config validation passed, core deployment verification passed, and WETH runtime hash matched the reviewed GIWA pin at block 45362969.",
+    "Config #4 is enabled and its reviewed hash is recorded above.",
+    "The destination mode is Concentrated (migrationMode 0), according to Ammora's published launchpad guide."
+  ],
+  "requiredInvariants": {
+    "totalSupplyAtLeast": "worstCaseCurveBaseSold + grossMigrationBaseRequired + lockedBaseTotal",
+    "quoteReserveAfterFeesAtLeast": "grossMigrationQuoteRequired",
+    "baseReserveAtMigrationAtLeast": "grossMigrationBaseRequired + lockedBaseTotal"
+  },
+  "outstandingChecks": [
+    {
+      "id": "sdk-source-pinning",
+      "status": "not_verified",
+      "detail": "The repository pins @ammora-protocol/sdk 0.4.4, while the currently published Ammora source guide and graduation reserve procedure retrieved for this audit document SDK 0.4.3. Inspect the exact installed 0.4.4 package exports, ABI and math before relying on any helper."
+    },
+    {
+      "id": "curve-sell-budget",
+      "status": "not_verified",
+      "detail": "Worst-case cumulative base sold by all permitted full, partial and final fills has not been derived from the exact V4 curve math and segment rounding."
+    },
+    {
+      "id": "destination-base",
+      "status": "not_verified",
+      "detail": "Gross base required by Config #4's Concentrated destination liquidity, price bounds and rounding has not been independently calculated."
+    },
+    {
+      "id": "locked-base",
+      "status": "not_verified",
+      "detail": "Actual locked base allocations and vesting contribution have not been reconciled against the Config and launch ABI."
+    },
+    {
+      "id": "quote-reserve",
+      "status": "not_verified",
+      "detail": "Net quote reserve after protocol/creator/partner fees and surplus handling has not been derived against the actual curve stopping condition."
+    },
+    {
+      "id": "onchain-simulation",
+      "status": "not_run",
+      "detail": "No actual Config #4 launch curve exists yet, so there is no curve state on which to run an eth_call migration simulation. A hypothetical simulation is not proof of a future launch."
+    },
+    {
+      "id": "boundary-tests",
+      "status": "not_run",
+      "detail": "Just-below, at-target and above-target quote/base reserve cases have not been tested against the exact deployed adapter."
+    }
+  ],
+  "decision": "Keep live Create disabled. SDK config validation and core deployment verification are not graduation reserve qualification.",
+  "sourceReferences": [
+    "https://docs.ammora.org/guides/src-launch-readme",
+    "https://docs.ammora.org/ai/launchpad-graduation-safety.md",
+    "https://www.npmjs.com/package/@ammora-protocol/sdk"
+  ]
+}
