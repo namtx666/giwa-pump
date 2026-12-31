@@ -245,7 +245,7 @@ async function confirmTrade() {
       formatUnits(p.quote.amountIn, p.input.decimals) + ' ' + p.input.symbol +
       '\nExpected: ' + formatUnits(p.quote.amountOut, p.output.decimals) + ' ' + p.output.symbol +
       '\nMinimum: ' + formatUnits(p.minOut, p.output.decimals) + ' ' + p.output.symbol +
-      '\nCurve fee raw: ' + p.fee + '\nNetwork fee: ' + formatUnits(p.networkFee, 18) + ' ETH')) return;
+      '\nCurve fee raw: ' + p.fee + '\nCurrent curve fee rate: ' + p.feeRatePercent.toFixed(2) + '%\nNetwork fee: ' + formatUnits(p.networkFee, 18) + ' ETH')) return;
     const wc = createWalletClient({ account: w.account, chain, transport: custom(w.p) });
     const hash = await wc.sendTransaction({ account: w.account, chain, ...p.tx });
     pendingTxHash = hash;
