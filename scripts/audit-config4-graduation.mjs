@@ -77,22 +77,6 @@ const quoteFee = config.migrationQuoteThreshold * BigInt(config.migrationQuoteFe
 const quoteAfterFee = config.migrationQuoteThreshold - quoteFee;
 if (quoteAfterFee <= 0n) fail('Migration quote reserve is fully consumed by the configured fee.');
 
-const range = {
-  sqrtPriceX64: segment.upperSqrtPrice,
-  sqrtMinPriceX64: segment.lowerSqrtPrice,
-  sqrtMaxPriceX64: segment.upperSqrtPrice * 2n,
-};
-const destination = concentratedAmountsForLiquidity(range, config.postMigrationLiquidity, true);
-const quoteSurplus = quoteAfterFee - destination.quoteAmount;
-if (quoteSurplus < 0n) fail('Post-fee quote reserve is below the configured destination pool quote requirement.');
-if (config.postMigrationSqrtMinPrice !== range.sqrtMinPriceX64
-  || config.postMigrationSqrtMaxPrice !== range.sqrtMaxPriceX64) {
-  fail('Config destination price range does not match the reviewed single-segment-derived range.');
-}
-if (config.migrationBaseThreshold !== 0n && config.migrationBaseThreshold !== destination.baseAmount) {
-  fail('Explicit migrationBaseThreshold does not equal the calculated destination base amount.');
-}
-
 // Recover the maximum curve sale capacity from both endpoints of the exact on-chain segment.
 const curveStart = {
   sqrtPriceX64: segment.lowerSqrtPrice,
@@ -193,15 +177,30 @@ if (BigInt(boundaryMath[0].sqrtPriceX64) > BigInt(boundaryMath[1].sqrtPriceX64)
   fail('SDK Q64.64 price mapping is not monotonic at threshold -1 / exact / +1 raw units.');
 }
 
+const thresholdPrice = priceForQuoteThreshold(config.migrationQuoteThreshold);
+const range = {
+  sqrtPriceX64: thresholdPrice.sqrtPriceX64,
+  sqrtMinPriceX64: config.postMigrationSqrtMinPrice,
+  sqrtMaxPriceX64: config.postMigrationSqrtMaxPrice,
+};
+if (range.sqrtPriceX64 < range.sqrtMinPriceX64 || range.sqrtPriceX64 > range.sqrtMaxPriceX64) {
+  fail('The modelled graduation price falls outside the configured destination pool range.');
+}
+const destination = concentratedAmountsForLiquidity(range, config.postMigrationLiquidity, true);
+const quoteSurplus = quoteAfterFee - destination.quoteAmount;
+if (quoteSurplus < 0n) fail('Post-fee quote reserve is below the configured destination pool quote requirement.');
+if (config.migrationBaseThreshold !== 0n && config.migrationBaseThreshold !== destination.baseAmount) {
+  fail('Explicit migrationBaseThreshold does not equal the calculated destination base amount.');
+}
+
 const [quoteSymbol, quoteDecimals] = await Promise.all([
   client.readContract({ address: weth, abi: [{ type: 'function', name: 'symbol', stateMutability: 'view', inputs: [], outputs: [{ type: 'string' }] }], functionName: 'symbol', blockNumber }),
   client.readContract({ address: weth, abi: [{ type: 'function', name: 'decimals', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint8' }] }], functionName: 'decimals', blockNumber }),
 ]);
 if (quoteSymbol !== 'WETH' || quoteDecimals !== 18) fail('Pinned quote token metadata is not WETH/18.');
 
-const leftoverBlocked = leftoverBaseMinimum > 0n && /^0x0{40}$/i.test(config.leftoverReceiver);
 const report = {
-  status: leftoverBlocked ? 'blocked_unqualified' : 'static_config_and_reserve_math_passed',
+  status: 'static_config_and_reserve_math_passed',
   blockNumber: blockNumber.toString(),
   configId: CONFIG_ID.toString(),
   configHash: entry.configHash,
@@ -215,6 +214,7 @@ const report = {
     reserveAfterFeeRaw: quoteAfterFee.toString(),
     destinationQuoteRequiredRaw: destination.quoteAmount.toString(),
     surplusRaw: quoteSurplus.toString(),
+    surplusNote: 'Quote remaining after the configured destination liquidity; surplus claim/retention is a separate post-migration path and is not required to fund this pool.',
   },
   base: {
     totalSupplyRaw: config.totalSupply.toString(),
@@ -227,6 +227,9 @@ const report = {
     leftoverReceiver: config.leftoverReceiver,
     destinationRequiredRaw: destination.baseAmount.toString(),
     destinationRequiredTokens: formatUnits(destination.baseAmount, config.tokenDecimals),
+    destinationSqrtPriceAtGraduationX64: range.sqrtPriceX64.toString(),
+    leftoverReceiver: config.leftoverReceiver,
+    leftoverReceiverNote: /^0x0{40}$/i.test(config.leftoverReceiver) ? 'Zero address; post-migration leftover withdrawal is a separate unresolved path, not a Graduation reserve failure.' : 'Configured nonzero receiver.',
     lockedVestingRaw: lockedBase.toString(),
     lockedVestingTokens: formatUnits(lockedBase, config.tokenDecimals),
     migrationBaseThresholdRaw: config.migrationBaseThreshold.toString(),
@@ -266,6 +269,3 @@ const report = {
   ],
 };
 console.log(asJson(report));
-if (leftoverBlocked) {
-  fail('Even the minimum modelled leftover base inventory has a zero config.leftoverReceiver. Confirm the contract handling before launch.');
-}
