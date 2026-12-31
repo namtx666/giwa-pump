@@ -1,0 +1,141 @@
+import {
+  assertAmmoraV4Config,
+  getAmmoraV4ConfigAtBlock,
+  giwaSepoliaAutoRoute,
+  giwaSepoliaAutoRouteDeployment,
+  resolveAmmoraFinalizedHead,
+  verifyAmmoraV4CoreAtBlock,
+} from '@ammora-protocol/sdk';
+import {
+  createPublicClient,
+  custom,
+  defineChain,
+  formatUnits,
+  http,
+  keccak256,
+  parseAbi,
+} from 'viem';
+
+const CHAIN_ID = 91342;
+const RPC_URL = 'https://sepolia-rpc.giwa.io';
+const CONFIG_ID = 4n;
+const EXPECTED_CONFIG_HASH = '0xec0f91c5bf2943454abdc139170e5ea204a38fc1e102541a6a27224ec881a293';
+const EXPECTED_WETH_RUNTIME_HASH = '0xa62eedb6ad76577d404f9030968b640d14e72bdcd6428707d0d2f0f18546c294';
+
+function pacedHttp(url, intervalMs = 600) {
+  let tail = Promise.resolve();
+  let nextStart = 0;
+  return (parameters) => {
+    const base = http(url, { retryCount: 0 })(parameters);
+    return custom({
+      request: (args) => {
+        const result = tail.then(async () => {
+          await new Promise(resolve => setTimeout(resolve, Math.max(0, nextStart - Date.now())));
+          try { return await base.request(args); }
+          finally { nextStart = Date.now() + intervalMs; }
+        });
+        tail = result.catch(() => undefined);
+        return result;
+      }
+    }, { retryCount: 0 })(parameters);
+  };
+}
+
+const button = document.getElementById('verifyConfig4Button');
+const message = document.getElementById('config4Message');
+const results = document.getElementById('config4Results');
+
+function showMessage(value, error = false) {
+  message.textContent = value;
+  message.dataset.state = error ? 'error' : 'info';
+}
+
+function addRow(label, value) {
+  const card = document.createElement('article');
+  card.className = 'integration-card';
+  const heading = document.createElement('small');
+  heading.textContent = label;
+  const detail = document.createElement('strong');
+  detail.textContent = value;
+  card.append(heading, detail);
+  results.append(card);
+}
+
+button?.addEventListener('click', async () => {
+  button.disabled = true;
+  results.replaceChildren();
+  showMessage('Verifying Config #4 and the GIWA deployment at a confirmed block…');
+  try {
+    const deployment = giwaSepoliaAutoRouteDeployment;
+    if (deployment.chain.id !== CHAIN_ID || deployment.contracts.launch.protocolVersion !== 4) {
+      throw new Error('SDK deployment catalog is not the expected GIWA Sepolia V4 deployment.');
+    }
+
+    const chain = defineChain({
+      id: CHAIN_ID,
+      name: 'GIWA Sepolia',
+      nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+      rpcUrls: { default: { http: [RPC_URL] } },
+      blockExplorers: { default: { name: 'GIWA Explorer', url: 'https://sepolia-explorer.giwa.io' } },
+    });
+    const client = createPublicClient({ chain, transport: pacedHttp(RPC_URL) });
+    const actualChainId = await client.getChainId();
+    if (actualChainId !== CHAIN_ID) throw new Error(`RPC chain mismatch: expected ${CHAIN_ID}, received ${actualChainId}.`);
+
+    const blockNumber = await resolveAmmoraFinalizedHead([client], giwaSepoliaAutoRoute.finality);
+    const launch = deployment.contracts.launch;
+    await verifyAmmoraV4CoreAtBlock(client, {
+      configRegistry: launch.configRegistry,
+      launchFactory: launch.factory,
+      graduationAdapter: launch.graduationAdapter,
+      feePolicy: launch.feePolicy,
+    }, blockNumber);
+
+    const entry = await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, CONFIG_ID, blockNumber);
+    if (!entry.enabled) throw new Error('Config #4 is disabled.');
+    if (entry.configHash?.toLowerCase() !== EXPECTED_CONFIG_HASH) {
+      throw new Error('Config #4 hash differs from the reviewed snapshot. Stop and inspect the Registry.');
+    }
+    assertAmmoraV4Config(entry.config, entry.segments);
+
+    const wrappedNative = deployment.contracts.tokens.wrappedNative;
+    if (entry.config.quoteToken.toLowerCase() !== wrappedNative.toLowerCase()) {
+      throw new Error('Config #4 quote token does not match the SDK deployment wrapped-native token.');
+    }
+    const wethCode = await client.getCode({ address: wrappedNative, blockNumber });
+    if (!wethCode || wethCode === '0x') throw new Error('No WETH bytecode at the SDK wrapped-native address.');
+    const wethRuntimeHash = keccak256(wethCode);
+    if (wethRuntimeHash.toLowerCase() !== EXPECTED_WETH_RUNTIME_HASH) {
+      throw new Error('WETH runtime hash does not match the reviewed GIWA auto-route pin.');
+    }
+
+    const wethAbi = parseAbi([
+      'function symbol() view returns (string)',
+      'function decimals() view returns (uint8)',
+    ]);
+    const symbol = await client.readContract({ address: wrappedNative, abi: wethAbi, functionName: 'symbol', blockNumber });
+    const decimals = await client.readContract({ address: wrappedNative, abi: wethAbi, functionName: 'decimals', blockNumber });
+    if (decimals !== 18) throw new Error(`Unexpected wrapped-native decimals: ${decimals}.`);
+
+    const config = entry.config;
+    addRow('SDK / deployment', `GIWA Sepolia · V4 · block ${blockNumber.toString()}`);
+    addRow('Config', `#4 · Enabled · hash ${entry.configHash.slice(0, 10)}…`);
+    addRow('Config owner', entry.identity.owner);
+    addRow('Fee claimer', entry.identity.feeClaimer);
+    addRow('Quote asset', `${symbol} · ${decimals} decimals · runtime verified`);
+    addRow('Total supply', `${formatUnits(config.totalSupply, config.tokenDecimals)} tokens`);
+    addRow('Launch fee / Creator share', `${(config.cliffFeeBps / 100).toFixed(2)}% / ${(config.creatorShareOfNonProtocolBps / 100).toFixed(2)}%`);
+    addRow('Pool creation fee', config.poolCreationFee.toString());
+    addRow('Migration quote target', `${formatUnits(config.migrationQuoteThreshold, decimals)} ${symbol}`);
+    addRow('Migration mode / post fee', `${config.migrationMode} / ${(config.postMigrationFeeBps / 100).toFixed(2)}%`);
+    addRow('SDK Config validation', 'Passed');
+    addRow('Core deployment verification', 'Passed');
+    addRow('WETH runtime hash', 'Matches reviewed GIWA pin');
+
+    showMessage('Read-only preflight passed for Config #4. No wallet signature or transaction was requested.');
+  } catch (error) {
+    showMessage(error?.shortMessage || error?.message || 'Config #4 preflight failed.', true);
+  } finally {
+    button.disabled = false;
+  }
+});
