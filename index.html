@@ -124,8 +124,8 @@
         <label class="accept-terms"><input id="acceptConfig4Terms" type="checkbox"> I choose to use Config #4 exactly as registered for this GIWA Sepolia testnet launch, even though it does not implement the 1.5% preference.</label>
       </div>
       <div class="integration-actions">
-        <button class="primary-btn" id="createTokenButton" type="button" disabled aria-disabled="true">Create token (after preflight & acceptance)</button>
-        <p id="launchCreateMessage" role="status" aria-live="polite">Run the read-only Config #4 preflight, review its reserve results, and explicitly accept the registered fee terms. No transaction is sent before wallet confirmation.</p>
+        <button class="primary-btn" id="createTokenButton" type="button" disabled aria-disabled="true">Creation blocked — Config #4 recovery review required</button>
+        <p id="launchCreateMessage" role="status" aria-live="polite">Config #4 has a zero leftoverReceiver while a material token remainder is modelled. Static pool funding is not the same as proving recovery of excess tokens. Use a separately reviewed Config with a valid leftover receiver before creating a launch.</p>
       </div>
       <div class="integration-grid" id="launchCreateResults" aria-live="polite"></div>
     </section>
