@@ -104,7 +104,7 @@ const curveEnd = {
   sqrtMinPriceX64: segment.lowerSqrtPrice,
   sqrtMaxPriceX64: segment.upperSqrtPrice,
 };
-const curveBaseCapacity = concentratedAmountsForLiquidity(curveStart, segment.liquidity, true).baseAmount;
+const curveBaseCapacity = concentratedAmountsForLiquidity(curveStart, segment.liquidity, false).baseAmount;
 const curveQuoteCapacity = concentratedAmountsForLiquidity(curveEnd, segment.liquidity, true).quoteAmount;
 if (curveBaseCapacity <= 0n || curveQuoteCapacity <= 0n) fail('Curve segment has no positive base or quote capacity.');
 if (config.migrationQuoteThreshold > curveQuoteCapacity) {
@@ -119,25 +119,21 @@ if (rebuiltCurve.length !== 1
   fail('SDK curve builder does not reproduce the on-chain segment from its endpoint-derived capacity.');
 }
 
-const leftoverBase = config.totalSupply - curveBaseCapacity - destination.baseAmount - lockedBase;
-if (leftoverBase < 0n) fail('Curve capacity, destination LP and locked vesting exceed total supply.');
-if (leftoverBase > 0n && /^0x0{40}$/i.test(config.leftoverReceiver)) {
-  console.error(asJson({
-    mismatch: 'nonzero base-token supply remains outside the curve and destination LP, but leftoverReceiver is zero',
-    totalSupplyRaw: config.totalSupply,
-    migrationQuoteThresholdRaw: config.migrationQuoteThreshold,
-    curveQuoteCapacityRaw: curveQuoteCapacity,
-    destinationQuoteRequiredRaw: destination.quoteAmount,
-    quoteSurplusRaw: quoteSurplus,
-    creatorPermanentLockedBps: config.liquidityDistribution.creatorPermanentLockedBps,
-    curveBaseCapacityRaw: curveBaseCapacity,
-    destinationBaseRaw: destination.baseAmount,
-    lockedVestingRaw: lockedBase,
-    leftoverBaseRaw: leftoverBase,
-    leftoverReceiver: config.leftoverReceiver,
-  }));
-  fail('Config has unallocated base-token supply and a zero leftoverReceiver. Confirm whether this inventory is intentionally burned/locked before launch.');
+const q64 = 1n << 64n;
+const sqrtPriceAtQuoteThreshold = segment.lowerSqrtPrice
+  + config.migrationQuoteThreshold * q64 / segment.liquidity;
+if (sqrtPriceAtQuoteThreshold > segment.upperSqrtPrice) fail('Quote threshold maps beyond the end of the curve segment.');
+const atThreshold = concentratedAmountsForLiquidity({
+  sqrtPriceX64: sqrtPriceAtQuoteThreshold,
+  sqrtMinPriceX64: segment.lowerSqrtPrice,
+  sqrtMaxPriceX64: segment.upperSqrtPrice,
+}, segment.liquidity, false);
+if (atThreshold.quoteAmount !== config.migrationQuoteThreshold) {
+  fail('The Q64.64 threshold price does not reproduce the exact configured quote threshold.');
 }
+const curveBaseSoldAtThreshold = curveBaseCapacity - atThreshold.baseAmount;
+const leftoverBase = config.totalSupply - curveBaseSoldAtThreshold - destination.baseAmount - lockedBase;
+if (leftoverBase < 0n) fail('Modelled curve sale, destination LP and locked vesting exceed total supply.');
 
 const boundaryMath = [-1n, 0n, 1n].map((delta) => {
   const candidateThreshold = config.migrationQuoteThreshold + delta;
@@ -183,6 +179,11 @@ const report = {
     totalSupplyRaw: config.totalSupply.toString(),
     curveBaseCapacityRaw: curveBaseCapacity.toString(),
     curveBaseCapacityTokens: formatUnits(curveBaseCapacity, config.tokenDecimals),
+    modelledBaseSoldAtQuoteThresholdRaw: curveBaseSoldAtThreshold.toString(),
+    modelledBaseSoldAtQuoteThresholdTokens: formatUnits(curveBaseSoldAtThreshold, config.tokenDecimals),
+    modelledBaseRemainingAtThresholdRaw: atThreshold.baseAmount.toString(),
+    leftoverBaseRaw: leftoverBase.toString(),
+    leftoverReceiver: config.leftoverReceiver,
     destinationRequiredRaw: destination.baseAmount.toString(),
     destinationRequiredTokens: formatUnits(destination.baseAmount, config.tokenDecimals),
     lockedVestingRaw: lockedBase.toString(),
@@ -200,6 +201,9 @@ const report = {
     rebuiltExactly: true,
     fullCurveBaseCapacityRaw: curveBaseCapacity.toString(),
     fullCurveQuoteCapacityRaw: curveQuoteCapacity.toString(),
+    quoteThresholdFractionBps: (config.migrationQuoteThreshold * 10_000n / curveQuoteCapacity).toString(),
+    sqrtPriceAtQuoteThresholdX64: sqrtPriceAtQuoteThreshold.toString(),
+    modelledBaseSoldAtQuoteThresholdRaw: curveBaseSoldAtThreshold.toString(),
   },
   sdkBoundaryMathOnly: { tested: true, cases: boundaryMath },
   destination: {
@@ -213,7 +217,11 @@ const report = {
     'This is a read-only, block-pinned Config and static reserve calculation.',
     'It does not simulate migration against a live launch curve: Config #4 has no token/curve launch receipt yet.',
     'Adjacent threshold probes exercise SDK curve math only; they are not deployed-adapter boundary tests.',
+    'The base sold at the quote threshold is an SDK math model from the configured segment, not a live terminal-fill receipt.',
     'It does not certify the deployed Graduation adapter at a real terminal-fill state.',
   ],
 };
 console.log(asJson(report));
+if (leftoverBase > 0n && /^0x0{40}$/i.test(config.leftoverReceiver)) {
+  fail('Config leaves base-token inventory after the modelled graduation fill but config.leftoverReceiver is the zero address. Confirm the contract handling before launch.');
+}
