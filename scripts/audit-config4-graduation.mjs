@@ -125,6 +125,11 @@ if (leftoverBase > 0n && /^0x0{40}$/i.test(config.leftoverReceiver)) {
   console.error(asJson({
     mismatch: 'nonzero base-token supply remains outside the curve and destination LP, but leftoverReceiver is zero',
     totalSupplyRaw: config.totalSupply,
+    migrationQuoteThresholdRaw: config.migrationQuoteThreshold,
+    curveQuoteCapacityRaw: curveQuoteCapacity,
+    destinationQuoteRequiredRaw: destination.quoteAmount,
+    quoteSurplusRaw: quoteSurplus,
+    creatorPermanentLockedBps: config.liquidityDistribution.creatorPermanentLockedBps,
     curveBaseCapacityRaw: curveBaseCapacity,
     destinationBaseRaw: destination.baseAmount,
     lockedVestingRaw: lockedBase,
