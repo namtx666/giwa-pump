@@ -246,9 +246,9 @@ async function graduate() {
     say('Migration submitted: ' + hash + '. Không gửi lại.');
     const receipt = await client.waitForTransactionReceipt({ hash, retryCount: 0, timeout: 600000 });
     if (receipt.status !== 'success') { pendingTxHash = null; throw new Error('Migration reverted: ' + hash); }
-    pendingTxHash = null;
     const after = await sdk.getStateAtBlock(receipt.blockNumber);
     if (after.status !== 3 || /^0x0{40}$/i.test(after.canonicalPool)) throw new Error('Receipt thành công nhưng canonical pool chưa đối soát. Giữ hash: ' + hash);
+    pendingTxHash = null;
     say('Graduation xác nhận. Canonical pool: ' + after.canonicalPool);
     await loadCurve();
   } catch (e) { say(e.shortMessage || e.message || 'Migration thất bại.', true); }
