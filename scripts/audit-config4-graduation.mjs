@@ -86,7 +86,22 @@ const destination = concentratedDepositQuote(range, { quoteAmount: quoteAfterFee
 const quoteSurplus = quoteAfterFee - destination.quoteAmount;
 if (quoteSurplus < 0n) fail('Post-fee quote reserve is below the destination pool quote requirement.');
 if (destination.liquidity !== config.postMigrationLiquidity) {
-  fail('Calculated concentrated liquidity does not equal Config postMigrationLiquidity.');
+  console.error(asJson({
+    mismatch: 'calculated concentrated liquidity differs from Config postMigrationLiquidity',
+    configId: CONFIG_ID.toString(),
+    configHash: entry.configHash,
+    migrationQuoteThresholdRaw: config.migrationQuoteThreshold,
+    migrationQuoteFeeBps: config.migrationQuoteFeeBps,
+    quoteAfterFeeRaw: quoteAfterFee,
+    segmentLowerSqrtPriceX64: segment.lowerSqrtPrice,
+    segmentUpperSqrtPriceX64: segment.upperSqrtPrice,
+    derivedRange: range,
+    calculatedDestination: destination,
+    configuredPostMigrationLiquidity: config.postMigrationLiquidity,
+    configuredSqrtMinPrice: config.postMigrationSqrtMinPrice,
+    configuredSqrtMaxPrice: config.postMigrationSqrtMaxPrice,
+  }));
+  fail('Calculated concentrated liquidity does not equal Config postMigrationLiquidity; inspect the diagnostic values above before using any reserve formula.');
 }
 if (config.postMigrationSqrtMinPrice !== range.sqrtMinPriceX64
   || config.postMigrationSqrtMaxPrice !== range.sqrtMaxPriceX64) {
