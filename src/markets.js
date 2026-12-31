@@ -139,8 +139,8 @@ async function wrapEth() {
     say('Wrap submitted: ' + hash + '. Không gửi lại khi chưa xác nhận.');
     const receipt = await client.waitForTransactionReceipt({ hash, retryCount: 0, timeout: 600000, confirmations: 13 });
     if (receipt.status !== 'success') { pendingTxHash = null; throw new Error('WETH wrap reverted: ' + hash); }
-    pendingTxHash = null;
     const wethBalance = await client.readContract({ address: quote.address, abi: erc20Abi, functionName: 'balanceOf', args: [w.account] });
+    pendingTxHash = null;
     say('Wrap confirmed. WETH balance: ' + formatUnits(wethBalance, quote.decimals) + ' ' + quote.symbol + '. Quote your buy again.');
   } catch (e) { say(e.shortMessage || e.message || 'Wrap failed.', true); }
   finally { wrapBtn.disabled = pendingTxHash !== null || !quote || quote.address.toLowerCase() !== deployment.contracts.tokens.wrappedNative.toLowerCase(); }
