@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { createPublicClient, http } from 'viem';
 
 const packageJsonUrl = new URL('../node_modules/@ammora-protocol/sdk/package.json', import.meta.url);
 const packageJson = JSON.parse(await readFile(packageJsonUrl, 'utf8'));
@@ -27,9 +28,19 @@ for (const name of requiredFunctions) {
 if (typeof sdk.AmmoraV4LaunchCurveClient !== 'function') {
   throw new Error('SDK 0.4.4 is missing AmmoraV4LaunchCurveClient.');
 }
-console.log('AmmoraV4LaunchCurveClient methods:', Object.getOwnPropertyNames(sdk.AmmoraV4LaunchCurveClient.prototype).sort().join(', '));
-for (const method of ['getStateAtBlock', 'getMigrationProgressAtBlock', 'planMigrateAtBlock']) {
-  if (typeof sdk.AmmoraV4LaunchCurveClient.prototype?.[method] !== 'function') {
+const probeClient = createPublicClient({
+  chain: sdk.giwaSepoliaAutoRouteDeployment.chain,
+  transport: http('https://sepolia-rpc.giwa.io', { retryCount: 0 }),
+});
+const probeAddress = '0x0000000000000000000000000000000000000001';
+const curveClientProbe = new sdk.AmmoraV4LaunchCurveClient(probeClient, probeAddress, {
+  launchFactory: probeAddress,
+  feePolicy: probeAddress,
+});
+const instanceMethods = Object.keys(curveClientProbe).filter(name => typeof curveClientProbe[name] === 'function').sort();
+console.log('AmmoraV4LaunchCurveClient instance methods:', instanceMethods.join(', '));
+for (const method of ['getStateAtBlock', 'inspectExactInputAtBlock', 'getMigrationProgressAtBlock', 'planMigrateAtBlock']) {
+  if (typeof curveClientProbe[method] !== 'function') {
     throw new Error(`SDK 0.4.4 is missing curve client method: ${method}`);
   }
 }
