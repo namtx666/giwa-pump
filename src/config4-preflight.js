@@ -109,6 +109,9 @@ button?.addEventListener('click', async () => {
       throw new Error('Config #4 hash differs from the reviewed snapshot. Stop and inspect the Registry.');
     }
     assertAmmoraV4Config(entry.config, entry.segments);
+    if (entry.config.migrationMode !== 0 || entry.segments.length !== 1) {
+      throw new Error(`Config #${configId} is not a single-segment Concentrated Graduation Config supported by this app.`);
+    }
     const reserve = qualifyConfig4Graduation(entry.config, entry.segments);
 
     const wrappedNative = deployment.contracts.tokens.wrappedNative;
