@@ -49,7 +49,7 @@ const createButton = document.getElementById('createTokenButton');
 const acceptConfig4Terms = document.getElementById('acceptConfig4Terms');
 window.giwaPumpConfig4Preflight = null;
 function updateCreateAvailability() {
-  if (createButton) createButton.disabled = !(window.giwaPumpConfig4Preflight && acceptConfig4Terms?.checked);
+  if (createButton) createButton.disabled = !(window.giwaPumpConfig4Preflight?.createAllowed === true && acceptConfig4Terms?.checked);
 }
 acceptConfig4Terms?.addEventListener('change', updateCreateAvailability);
 
@@ -149,9 +149,20 @@ button?.addEventListener('click', async () => {
     addRow('Leftover receiver', reserve.leftoverReceiverIsZero ? 'Zero address; post-migration withdrawal is a separate unresolved path.' : config.leftoverReceiver);
     addRow('Live migration simulation', 'Pending: no Config #4 launch curve exists yet.');
 
-    window.giwaPumpConfig4Preflight = { configHash: entry.configHash, blockNumber: blockNumber.toString(), reserveStatus: reserve.status };
+    const createAllowed = reserve.leftoverReceiverIsZero !== true;
+    window.giwaPumpConfig4Preflight = {
+      configHash: entry.configHash,
+      blockNumber: blockNumber.toString(),
+      reserveStatus: reserve.status,
+      createAllowed,
+      createBlockedReason: createAllowed ? null : 'Config #4 has a zero leftoverReceiver while a material base-token remainder is modelled; do not create an immutable launch until the recovery recipient is fixed in a separately reviewed Config.',
+    };
     updateCreateAvailability();
-    showMessage('Read-only Config and static reserve preflight passed. Live Graduation simulation remains pending until a curve exists. No wallet signature or transaction was requested.');
+    if (!createAllowed) {
+      showMessage('Static pool reserves pass, but token creation is BLOCKED: Config #4 leftoverReceiver is the zero address and post-migration token recovery is not proven. Use a separately reviewed Config with a valid leftover receiver. No transaction was sent.');
+    } else {
+      showMessage('Read-only Config and static reserve preflight passed. Live Graduation simulation remains pending until a curve exists. No wallet signature or transaction was requested.');
+    }
   } catch (error) {
     window.giwaPumpConfig4Preflight = null;
     updateCreateAvailability();
