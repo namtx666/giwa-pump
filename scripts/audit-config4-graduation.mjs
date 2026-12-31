@@ -90,6 +90,8 @@ if (destination.liquidity !== config.postMigrationLiquidity) {
     mismatch: 'calculated concentrated liquidity differs from Config postMigrationLiquidity',
     configId: CONFIG_ID.toString(),
     configHash: entry.configHash,
+    fullConfig: config,
+    segments: entry.segments,
     migrationQuoteThresholdRaw: config.migrationQuoteThreshold,
     migrationQuoteFeeBps: config.migrationQuoteFeeBps,
     quoteAfterFeeRaw: quoteAfterFee,
