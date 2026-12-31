@@ -155,6 +155,7 @@ async function planTrade(account) {
   const b = await block(); await verify(b.number);
   const sdk = new AmmoraV4LaunchCurveClient(client, curve, { launchFactory: launch.factory, feePolicy: launch.feePolicy });
   const current = await sdk.getStateAtBlock(b.number);
+  state = current;
   if (current.status !== 1) throw new Error('Curve đã đổi trạng thái. Tải lại.');
   const q = await sdk.quoteExactInputAtBlock(amount, sell, b.number);
   if (q.asOfBlock !== b.number) throw new Error('Quote snapshot differs from the reviewed block.');
@@ -167,13 +168,17 @@ async function planTrade(account) {
     args: [amount, minOut, sell, false, account, deadline],
   }) };
   await client.call({ account, ...tx, blockNumber: b.number });
-  const [gas, gasPrice, balance, allowance] = await Promise.all([
+  const [gas, gasPrice, balance, allowance, nativeBalance] = await Promise.all([
     client.estimateGas({ account, ...tx }), client.getGasPrice(),
     client.readContract({ address: input.address, abi: erc20Abi, functionName: 'balanceOf', args: [account], blockNumber: b.number }),
     client.readContract({ address: input.address, abi: erc20Abi, functionName: 'allowance', args: [account, curve], blockNumber: b.number }),
+    client.getBalance({ address: account }),
   ]);
   if (balance < q.amountIn) throw new Error('Không đủ ' + input.symbol + ' trong ví.');
-  return { account, block: b, sell, input, output, quote: q, fee: q.fee, minOut, tx, gas, networkFee: gas * gasPrice, needsApproval: allowance < q.amountIn };
+  const networkFee = gas * gasPrice;
+  if (nativeBalance < networkFee) throw new Error('Không đủ ETH testnet để trả phí mạng dự kiến.');
+  const feeRatePercent = (Number(current.currentFeeBps) + Number(current.currentDynamicFeeBps)) / 100;
+  return { account, block: b, sell, input, output, quote: q, fee: q.fee, feeRatePercent, minOut, tx, gas, networkFee, needsApproval: allowance < q.amountIn };
 }
 async function quoteTrade() {
   if (pendingTxHash) { say('A previous transaction is still unresolved: ' + pendingTxHash + '. Check its receipt before continuing.', true); return; }
@@ -187,6 +192,7 @@ async function quoteTrade() {
       'Minimum output (1% slippage): ' + formatUnits(pending.minOut, pending.output.decimals) + ' ' + pending.output.symbol,
       'Unspent input: ' + formatUnits(pending.quote.amountLeft, pending.input.decimals),
       'Curve fee (raw): ' + pending.fee,
+      'Current configured + dynamic fee rate: ' + pending.feeRatePercent.toFixed(2) + '%',
       'Estimated gas: ' + pending.gas,
       'Estimated network fee: ' + formatUnits(pending.networkFee, 18) + ' ETH',
       'Approval: ' + (pending.needsApproval ? 'Approve exact input to ' + curve : 'Allowance sufficient'),
@@ -206,8 +212,13 @@ async function approveTrade() {
     if (w.account.toLowerCase() !== pending.account.toLowerCase()) throw new Error('Ví đã đổi. Quote lại.');
     const amount = pending.quote.amountIn;
     const data = encodeFunctionData({ abi: erc20Abi, functionName: 'approve', args: [curve, amount] });
-    const gas = await client.estimateGas({ account: w.account, to: pending.input.address, data });
-    const fee = gas * await client.getGasPrice();
+    const [gas, gasPrice, nativeBalance] = await Promise.all([
+      client.estimateGas({ account: w.account, to: pending.input.address, data }),
+      client.getGasPrice(),
+      client.getBalance({ address: w.account }),
+    ]);
+    const fee = gas * gasPrice;
+    if (nativeBalance < fee) throw new Error('Không đủ ETH testnet để trả phí approval dự kiến.');
     if (!window.confirm('Approve đúng ' + formatUnits(amount, pending.input.decimals) + ' ' + pending.input.symbol +
       ' cho ' + curve + '? Phí mạng dự kiến: ' + formatUnits(fee, 18) + ' ETH. Swap không tự chạy.')) return;
     const wc = createWalletClient({ account: w.account, chain, transport: custom(w.p) });
@@ -282,7 +293,10 @@ async function graduate() {
     const plan = await sdk.planMigrateAtBlock(b.number);
     await client.call({ account: w.account, ...plan.transaction, blockNumber: b.number });
     const gas = await client.estimateGas({ account: w.account, ...plan.transaction });
-    const fee = gas * await client.getGasPrice();
+    const gasPrice = await client.getGasPrice();
+    const fee = gas * gasPrice;
+    const nativeBalance = await client.getBalance({ address: w.account });
+    if (nativeBalance < fee) throw new Error('Không đủ ETH testnet để trả phí migration dự kiến.');
     if (!window.confirm('Xác nhận Graduation riêng?\nCurve: ' + curve + '\nConfig: #' + s.configId +
       '\nEstimated gas: ' + gas + '\nEstimated network fee: ' + formatUnits(fee, 18) + ' ETH')) return;
     const wc = createWalletClient({ account: w.account, chain, transport: custom(w.p) });
