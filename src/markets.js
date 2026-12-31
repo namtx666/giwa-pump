@@ -112,15 +112,15 @@ async function planTrade(account) {
   const sdk = new AmmoraV4LaunchCurveClient(client, curve, { launchFactory: launch.factory, feePolicy: launch.feePolicy });
   const current = await sdk.getStateAtBlock(b.number);
   if (current.status !== 1) throw new Error('Curve đã đổi trạng thái. Tải lại.');
-  const result = await sdk.inspectExactInputAtBlock(amount, sell, b.number);
-  if (result.fill.kind === 'terminal-dust') throw new Error('Terminal dust: output bằng 0. Không approve hoặc gửi.');
-  if (result.wouldLeaveTerminalDust) throw new Error('Lệnh mua để lại terminal dust. Chọn số lượng khác.');
-  if (result.fill.kind !== 'full' || result.quote.amountLeft !== 0n) throw new Error('Partial/final fill cần luồng Graduation riêng; không gửi lệnh thường.');
-  const minOut = result.quote.amountOut * 9900n / 10000n, deadline = b.timestamp + 1200n;
+  const q = await sdk.quoteExactInputAtBlock(amount, sell, b.number);
+  if (q.asOfBlock !== b.number) throw new Error('Quote snapshot differs from the reviewed block.');
+  if (q.amountOut <= 0n) throw new Error('Terminal dust: output bằng 0. Không approve hoặc gửi.');
+  if (q.amountLeft !== 0n) throw new Error('Partial/final fill cần luồng Graduation riêng; không gửi lệnh thường.');
+  const minOut = q.amountOut * 9900n / 10000n, deadline = b.timestamp + 1200n;
   if (minOut <= 0n) throw new Error('Minimum output bằng 0.');
   const tx = { to: curve, data: encodeFunctionData({
     abi: ammoraLaunchPoolV4Abi, functionName: 'swapExactInput',
-    args: [amount, minOut, sell, result.fill.allowPartialFill, account, deadline],
+    args: [amount, minOut, sell, false, account, deadline],
   }) };
   await client.call({ account, ...tx, blockNumber: b.number });
   const [gas, gasPrice, balance, allowance] = await Promise.all([
@@ -128,8 +128,8 @@ async function planTrade(account) {
     client.readContract({ address: input.address, abi: erc20Abi, functionName: 'balanceOf', args: [account], blockNumber: b.number }),
     client.readContract({ address: input.address, abi: erc20Abi, functionName: 'allowance', args: [account, curve], blockNumber: b.number }),
   ]);
-  if (balance < result.quote.amountIn) throw new Error('Không đủ ' + input.symbol + ' trong ví.');
-  return { account, block: b, sell, input, output, quote: result.quote, fee: result.quote.fee, minOut, tx, gas, networkFee: gas * gasPrice, needsApproval: allowance < result.quote.amountIn };
+  if (balance < q.amountIn) throw new Error('Không đủ ' + input.symbol + ' trong ví.');
+  return { account, block: b, sell, input, output, quote: q, fee: q.fee, minOut, tx, gas, networkFee: gas * gasPrice, needsApproval: allowance < q.amountIn };
 }
 async function quoteTrade() {
   quoteBtn.disabled = true; approveBtn.disabled = true; sendBtn.disabled = true; pending = null;
