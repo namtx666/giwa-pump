@@ -22,8 +22,6 @@ import {
 
 const CHAIN_ID = 91342;
 const RPC_URL = 'https://sepolia-rpc.giwa.io';
-const CONFIG_ID = 4n;
-const EXPECTED_CONFIG_HASH = '0xec0f91c5bf2943454abdc139170e5ea204a38fc1e102541a6a27224ec881a293';
 const EXPECTED_WETH_RUNTIME_HASH = '0xa62eedb6ad76577d404f9030968b640d14e72bdcd6428707d0d2f0f18546c294';
 
 const button = document.getElementById('createTokenButton');
@@ -92,11 +90,14 @@ button?.addEventListener('click', async () => {
   let submittedHash;
 
   try {
-    if (!window.giwaPumpConfig4Preflight || window.giwaPumpConfig4Preflight.configHash?.toLowerCase() !== EXPECTED_CONFIG_HASH) {
-      throw new Error('Run the read-only Config #4 preflight again before creating a token.');
+    const selectedPreflight = window.giwaPumpConfig4Preflight;
+    if (!selectedPreflight?.configId || !selectedPreflight?.configHash) {
+      throw new Error('Run the read-only preflight for the selected Config before creating a token.');
     }
+    const selectedConfigId = BigInt(selectedPreflight.configId);
+    const expectedConfigHash = selectedPreflight.configHash.toLowerCase();
     if (window.giwaPumpConfig4Preflight.createAllowed !== true) {
-      throw new Error(window.giwaPumpConfig4Preflight.createBlockedReason || 'Creation is blocked until Config #4 has a verified non-zero leftover receiver.');
+      throw new Error(selectedPreflight.createBlockedReason || 'Creation is blocked until the selected Config has a verified non-zero leftover receiver.');
     }
     if (!acceptConfig4Terms?.checked) throw new Error('You must explicitly accept Config #4 actual fee terms before proceeding.');
     const name = nameInput.value.trim();
@@ -117,7 +118,7 @@ button?.addEventListener('click', async () => {
     const walletChainId = Number.parseInt(await provider.request({ method: 'eth_chainId' }), 16);
     if (walletChainId !== CHAIN_ID) throw new Error('Switch OKX Wallet to GIWA Sepolia before continuing.');
 
-    showMessage('Checking Config #4, deployment, WETH and transaction simulation…');
+    showMessage(`Checking Config #${selectedConfigId}, deployment, WETH and transaction simulation…`);
     const client = createPublicClient({ chain, transport: pacedHttp(RPC_URL) });
     const actualChainId = await client.getChainId();
     if (actualChainId !== CHAIN_ID) throw new Error(`RPC chain mismatch: ${actualChainId}`);
@@ -135,17 +136,17 @@ button?.addEventListener('click', async () => {
       feePolicy: contracts.feePolicy,
     }, blockNumber);
 
-    const entry = await getAmmoraV4ConfigAtBlock(client, contracts.configRegistry, CONFIG_ID, blockNumber);
-    if (!entry.enabled) throw new Error('Config #4 is disabled.');
-    if (entry.configHash?.toLowerCase() !== EXPECTED_CONFIG_HASH) {
-      throw new Error('Config #4 hash changed. Stop and review the new Registry state.');
+    const entry = await getAmmoraV4ConfigAtBlock(client, contracts.configRegistry, selectedConfigId, blockNumber);
+    if (!entry.enabled) throw new Error(`Config #${selectedConfigId} is disabled.`);
+    if (entry.configHash?.toLowerCase() !== expectedConfigHash) {
+      throw new Error(`Config #${selectedConfigId} hash changed since preflight. Stop and review the Registry state.`);
     }
     assertAmmoraV4Config(entry.config, entry.segments);
     const reserveQualification = qualifyConfig4Graduation(entry.config, entry.segments);
 
     const wrappedNative = deployment.contracts.tokens.wrappedNative;
     if (entry.config.quoteToken.toLowerCase() !== wrappedNative.toLowerCase()) {
-      throw new Error('Config #4 quote asset does not match the SDK wrapped-native token.');
+      throw new Error(`Config #${selectedConfigId} quote asset does not match the SDK wrapped-native token.`);
     }
     const wethCode = await client.getCode({ address: wrappedNative, blockNumber });
     if (!wethCode || wethCode === '0x' || keccak256(wethCode).toLowerCase() !== EXPECTED_WETH_RUNTIME_HASH) {
@@ -170,7 +171,7 @@ button?.addEventListener('click', async () => {
       metadataURI,
       creatorMetadataURI: metadataURI,
       tokenDecimals,
-    }, CONFIG_ID, entry.config.poolCreationFee);
+    }, selectedConfigId, entry.config.poolCreationFee);
 
     const txValue = transaction.value ?? 0n;
     const [balance, latestNonce, pendingNonce] = await Promise.all([
@@ -253,13 +254,13 @@ button?.addEventListener('click', async () => {
 
     const created = parseAmmoraV4LaunchCreatedReceipt(receipt, contracts.factory);
     const [confirmedConfig, tokenCode, curveCode] = await Promise.all([
-      getAmmoraV4ConfigAtBlock(client, contracts.configRegistry, CONFIG_ID, receipt.blockNumber),
+      getAmmoraV4ConfigAtBlock(client, contracts.configRegistry, selectedConfigId, receipt.blockNumber),
       client.getCode({ address: created.token, blockNumber: receipt.blockNumber }),
       client.getCode({ address: created.curve, blockNumber: receipt.blockNumber }),
     ]);
-    if (created.configId !== CONFIG_ID
-      || created.configHash?.toLowerCase() !== EXPECTED_CONFIG_HASH
-      || confirmedConfig.configHash?.toLowerCase() !== EXPECTED_CONFIG_HASH
+    if (created.configId !== selectedConfigId
+      || created.configHash?.toLowerCase() !== expectedConfigHash
+      || confirmedConfig.configHash?.toLowerCase() !== expectedConfigHash
       || !tokenCode || tokenCode === '0x'
       || !curveCode || curveCode === '0x') {
       throw new Error('Receipt, Config hash, token and curve did not reconcile. Do not retry or resend.');
@@ -270,7 +271,7 @@ button?.addEventListener('click', async () => {
     addResult('Transaction', hash, `https://sepolia-explorer.giwa.io/tx/${hash}`);
     addResult('Confirmed block', receipt.blockNumber.toString());
     addResult('Creator', created.creator);
-    showMessage('Token and bonding curve created and verified from the confirmed receipt.');
+    showMessage(`Token and bonding curve created under Config #${selectedConfigId} and verified from the confirmed receipt.`);
     submittedHash = null;
     window.dispatchEvent(new CustomEvent('giwa-pump-launch-created', { detail: { token: created.token, curve: created.curve } }));
   } catch (error) {
