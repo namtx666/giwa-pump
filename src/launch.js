@@ -99,7 +99,7 @@ button?.addEventListener('click', async () => {
     if (window.giwaPumpConfig4Preflight.createAllowed !== true) {
       throw new Error(selectedPreflight.createBlockedReason || 'Creation is blocked until the selected Config has a verified non-zero leftover receiver.');
     }
-    if (!acceptConfig4Terms?.checked) throw new Error('You must explicitly accept the selected Config's actual registered fee terms before proceeding.');
+    if (!acceptConfig4Terms?.checked) throw new Error("You must explicitly accept the selected Config's actual registered fee terms before proceeding.");
     const name = nameInput.value.trim();
     const symbol = symbolInput.value.trim();
     const metadataURI = metadataInput.value.trim();
