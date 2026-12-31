@@ -134,12 +134,6 @@ if (belowThresholdAmounts.quoteAmount > config.migrationQuoteThreshold
 }
 const curveBaseSoldLowerBound = curveBaseCapacity - belowThresholdAmounts.baseAmount;
 const curveBaseSoldUpperBound = curveBaseCapacity - aboveThresholdAmounts.baseAmount;
-const leftoverBaseMinimum = config.totalSupply - curveBaseSoldUpperBound - destination.baseAmount - lockedBase;
-const leftoverBaseMaximum = config.totalSupply - curveBaseSoldLowerBound - destination.baseAmount - lockedBase;
-if (leftoverBaseMinimum < 0n || leftoverBaseMaximum < leftoverBaseMinimum) {
-  fail('Modelled curve sale, destination LP and locked vesting exceed total supply.');
-}
-
 function priceForQuoteThreshold(targetQuote) {
   let low = segment.lowerSqrtPrice;
   let high = segment.upperSqrtPrice;
@@ -189,6 +183,11 @@ if (range.sqrtPriceX64 < range.sqrtMinPriceX64 || range.sqrtPriceX64 > range.sqr
 const destination = concentratedAmountsForLiquidity(range, config.postMigrationLiquidity, true);
 const quoteSurplus = quoteAfterFee - destination.quoteAmount;
 if (quoteSurplus < 0n) fail('Post-fee quote reserve is below the configured destination pool quote requirement.');
+const leftoverBaseMinimum = config.totalSupply - curveBaseSoldUpperBound - destination.baseAmount - lockedBase;
+const leftoverBaseMaximum = config.totalSupply - curveBaseSoldLowerBound - destination.baseAmount - lockedBase;
+if (leftoverBaseMinimum < 0n || leftoverBaseMaximum < leftoverBaseMinimum) {
+  fail('Modelled curve sale, destination LP and locked vesting exceed total supply.');
+}
 if (config.migrationBaseThreshold !== 0n && config.migrationBaseThreshold !== destination.baseAmount) {
   fail('Explicit migrationBaseThreshold does not equal the calculated destination base amount.');
 }
