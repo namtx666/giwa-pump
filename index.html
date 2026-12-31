@@ -156,31 +156,12 @@
 
     <section class="section wrap" id="markets">
       <div class="section-head">
-        <div><div class="eyebrow">01 / DISCOVER</div><h2>Explore the <span class="gradient-text">ideas.</span></h2></div>
-        <span class="demo-label">ILLUSTRATIVE DEMO DATA</span>
+        <div><div class="eyebrow">01 / DISCOVER</div><h2>Explore live <span class="gradient-text">GIWA launches.</span></h2></div>
+        <button class="outline-btn" id="refreshLaunchesButton" type="button">Refresh launches ↻</button>
       </div>
-      <div class="market-toolbar">
-        <div class="tabs"><button class="tab active" data-filter="all">All ideas</button><button class="tab" data-filter="meme">Community</button><button class="tab" data-filter="utility">Utility</button></div>
-        <span class="sort-note">Preview cards · Not live markets</span>
-      </div>
-      <div class="market-grid" id="launchFeed"><p>Loading live Ammora launches…</p></div><div class="market-grid" id="marketGrid">
-        <article class="market-card" data-kind="meme">
-          <div class="coin-top"><div class="coin-icon violet">✳</div><span class="tag">COMMUNITY</span><span class="card-arrow">↗</span></div>
-          <h3>MoonMochi</h3><p class="ticker">$MOCHI <span>· Example token</span></p>
-          <div class="card-bottom"><div><small>CONCEPT</small><b>Community meme</b></div><div class="fake-chart chart-one">╱╲_╱╱╲_╱</div></div>
-        </article>
-        <article class="market-card" data-kind="utility">
-          <div class="coin-top"><div class="coin-icon cyan">⌘</div><span class="tag">UTILITY</span><span class="card-arrow">↗</span></div>
-          <h3>NodeGarden</h3><p class="ticker">$NODE <span>· Example token</span></p>
-          <div class="card-bottom"><div><small>CONCEPT</small><b>Community tooling</b></div><div class="fake-chart chart-two">╱_╱╲_╱╱</div></div>
-        </article>
-        <article class="market-card" data-kind="meme">
-          <div class="coin-top"><div class="coin-icon orange">☼</div><span class="tag">COMMUNITY</span><span class="card-arrow">↗</span></div>
-          <h3>GiwaGecko</h3><p class="ticker">$GECKO <span>· Example token</span></p>
-          <div class="card-bottom"><div><small>CONCEPT</small><b>GIWA mascot idea</b></div><div class="fake-chart chart-three">╱╲╱_╱╲_</div></div>
-        </article>
-      </div>
-      <p class="disclaimer">These names, symbols and visuals are fictional examples for the interface preview. No tokens are deployed and no prices, volume or returns are represented.</p>
+      <p id="launchStatus" role="status" aria-live="polite">Loading LaunchCreated events from GIWA Explorer…</p>
+      <div class="market-grid" id="launchFeed"></div>
+      <p class="disclaimer">Launches are read from the pinned GIWA V4 factory and curve state at a finalized block. Token names and symbols are untrusted metadata; verify addresses and review every transaction yourself.</p>
     </section>
 
     <section class="launch-panel wrap" id="launch">
