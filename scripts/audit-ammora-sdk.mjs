@@ -10,6 +10,8 @@ if (packageJson.version !== '0.4.4') {
 const sdk = await import('@ammora-protocol/sdk');
 const requiredFunctions = [
   'getAmmoraV4NextConfigId',
+  'buildCreateAmmoraV4Config',
+  'parseAmmoraV4ConfigCreatedReceipt',
   'assertAmmoraV4Config',
   'buildSingleSegmentCurve',
   'concentratedAmountsForLiquidity',
