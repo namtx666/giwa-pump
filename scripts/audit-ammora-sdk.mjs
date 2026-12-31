@@ -37,13 +37,13 @@ const curveClientProbe = new sdk.AmmoraV4LaunchCurveClient(probeClient, probeAdd
   launchFactory: probeAddress,
   feePolicy: probeAddress,
 });
-const instanceMethods = Object.keys(curveClientProbe).filter(name => typeof curveClientProbe[name] === 'function').sort();
-console.log('AmmoraV4LaunchCurveClient instance methods:', instanceMethods.join(', '));
-for (const method of ['getStateAtBlock', 'quoteExactInputAtBlock', 'planSwapExactInput', 'getMigrationProgressAtBlock', 'planMigrateAtBlock']) {
+const verifiedCurveMethods = ['getStateAtBlock', 'quoteExactInputAtBlock', 'planSwapExactInput', 'getMigrationProgressAtBlock', 'planMigrateAtBlock'];
+for (const method of verifiedCurveMethods) {
   if (typeof curveClientProbe[method] !== 'function') {
     throw new Error(`SDK 0.4.4 is missing curve client method: ${method}`);
   }
 }
+console.log('AmmoraV4LaunchCurveClient methods verified:', verifiedCurveMethods.join(', '));
 if (!Array.isArray(sdk.ammoraLaunchFactoryV4Abi) || !Array.isArray(sdk.ammoraLaunchPoolV4Abi)) {
   throw new Error('SDK 0.4.4 is missing the GIWA V4 factory or curve ABI.');
 }
