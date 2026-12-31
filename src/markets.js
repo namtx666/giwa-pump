@@ -255,7 +255,7 @@ const LAUNCH_CREATED_TOPIC = '0x0d8c51804d67b6aa256e855176d3b6f5d0cc3657138b6394
 const LAUNCH_DEPLOYMENT_BLOCK = 36220000n;
 const EXPLORER_API = 'https://sepolia-explorer.giwa.io/api';
 
-function addLaunchCard(item, tokenInfo, curveState, progressBps) {
+function addLaunchCard(item, tokenInfo, quoteInfo, curveState, progressBps) {
   const card = document.createElement('article');
   card.className = 'market-card';
   card.dataset.kind = 'all';
@@ -275,7 +275,7 @@ function addLaunchCard(item, tokenInfo, curveState, progressBps) {
   infoBlock.append(small, strong);
   const reserveBlock = document.createElement('div');
   const reserveSmall = document.createElement('small'); reserveSmall.textContent = 'QUOTE RESERVE';
-  const reserveStrong = document.createElement('b'); reserveStrong.textContent = formatUnits(curveState.quoteReserve, quoteToken.decimals) + ' ' + quoteToken.symbol;
+  const reserveStrong = document.createElement('b'); reserveStrong.textContent = formatUnits(curveState.quoteReserve, quoteInfo.decimals) + ' ' + quoteInfo.symbol;
   reserveBlock.append(reserveSmall, reserveStrong);
   details.append(infoBlock, reserveBlock);
   const addresses = document.createElement('div'); addresses.className = 'launch-addresses';
@@ -354,7 +354,8 @@ async function discoverLaunches() {
         const target = curveState.migrationQuoteThreshold !== 0n ? curveState.migrationQuoteThreshold : curveState.migrationSqrtPrice;
         const progress = curveState.status >= 2 || current >= target ? 10000
           : target === 0n ? 0 : Number(current * 10000n / target);
-        addLaunchCard(item, tokenInfo, curveState, progress);
+        const quoteInfo = await info(curveState.quoteToken, b.number);
+        addLaunchCard(item, tokenInfo, quoteInfo, curveState, progress);
       } catch (error) {
         const card = document.createElement('article'); card.className = 'market-card';
         const heading = document.createElement('h3'); heading.textContent = tokenInfo.name + ' (' + tokenInfo.symbol + ')';
