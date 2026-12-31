@@ -137,7 +137,7 @@ async function wrapEth() {
     const hash = await wc.sendTransaction({ account: w.account, chain, ...tx });
     pendingTxHash = hash;
     say('Wrap submitted: ' + hash + '. Không gửi lại khi chưa xác nhận.');
-    const receipt = await client.waitForTransactionReceipt({ hash, retryCount: 0, timeout: 600000 });
+    const receipt = await client.waitForTransactionReceipt({ hash, retryCount: 0, timeout: 600000, confirmations: 13 });
     if (receipt.status !== 'success') { pendingTxHash = null; throw new Error('WETH wrap reverted: ' + hash); }
     pendingTxHash = null;
     const wethBalance = await client.readContract({ address: quote.address, abi: erc20Abi, functionName: 'balanceOf', args: [w.account] });
