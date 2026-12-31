@@ -213,7 +213,7 @@ button?.addEventListener('click', async () => {
       ' tokens; leftover receiver: ' + entry.config.leftoverReceiver);
     const confirmed = window.confirm(
       'Create token on GIWA Sepolia?\n\nName: ' + name +
-      '\nSymbol: ' + symbol + '\nConfig: #4\nDecimals: ' + tokenDecimals +
+      '\nSymbol: ' + symbol + '\nConfig: #' + selectedConfigId + '\nDecimals: ' + tokenDecimals +
       '\nActual curve fee: ' + (entry.config.cliffFeeBps / 100).toFixed(2) + '%' +
       '\nCreator share of non-protocol fees: ' + (entry.config.creatorShareOfNonProtocolBps / 100).toFixed(2) + '%' +
       '\nPool creation fee: ' + feeEth + ' ETH' +
