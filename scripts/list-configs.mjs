@@ -39,8 +39,7 @@ await verifyAmmoraV4CoreAtBlock(client, {
 }, blockNumber);
 const nextId = await getAmmoraV4NextConfigId(client, contracts.configRegistry, blockNumber);
 const count = Number(nextId > 1n ? nextId - 1n : 0n);
-const selectedIds = new Set([1, 4, 5, 6, 10, 11]);
-for (let id = Math.max(1, count - 7); id <= count; id += 1) selectedIds.add(id);
+const selectedIds = new Set([1, 4, 5, 6, 10, 11, 25]);
 const rows = [];
 for (const id of [...selectedIds].filter(id => id <= count).sort((a, b) => a - b)) {
   const entry = await getAmmoraV4ConfigAtBlock(client, contracts.configRegistry, BigInt(id), blockNumber);
