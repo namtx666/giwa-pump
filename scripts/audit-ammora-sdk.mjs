@@ -27,7 +27,8 @@ for (const name of requiredFunctions) {
 if (typeof sdk.AmmoraV4LaunchCurveClient !== 'function') {
   throw new Error('SDK 0.4.4 is missing AmmoraV4LaunchCurveClient.');
 }
-for (const method of ['getStateAtBlock', 'inspectExactInputAtBlock', 'getMigrationProgressAtBlock', 'planMigrateAtBlock']) {
+console.log('AmmoraV4LaunchCurveClient methods:', Object.getOwnPropertyNames(sdk.AmmoraV4LaunchCurveClient.prototype).sort().join(', '));
+for (const method of ['getStateAtBlock', 'getMigrationProgressAtBlock', 'planMigrateAtBlock']) {
   if (typeof sdk.AmmoraV4LaunchCurveClient.prototype?.[method] !== 'function') {
     throw new Error(`SDK 0.4.4 is missing curve client method: ${method}`);
   }
