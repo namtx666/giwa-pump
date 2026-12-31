@@ -153,7 +153,8 @@ button?.addEventListener('click', async () => {
     addRow('Leftover receiver', reserve.leftoverReceiverIsZero ? 'Zero address; post-migration withdrawal is a separate unresolved path.' : config.leftoverReceiver);
     addRow('Live migration simulation', 'Pending: no launch curve for this Config has reached ReadyToMigrate yet.');
 
-    const createAllowed = reserve.leftoverReceiverIsZero !== true;
+    const hasMaterialLeftover = reserve.leftoverBaseMaximum > 0n;
+    const createAllowed = reserve.leftoverReceiverIsZero !== true || !hasMaterialLeftover;
     window.giwaPumpConfig4Preflight = {
       configId: configId.toString(),
       configHash: entry.configHash,
