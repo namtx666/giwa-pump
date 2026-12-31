@@ -1,5 +1,6 @@
 import '../app.js';
 import './configs.js';
+import './safe-config.js';
 import './config4-preflight.js';
 import './launch.js';
 import './markets.js';
