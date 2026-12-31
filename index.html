@@ -101,6 +101,24 @@
       <div class="integration-grid" id="config4Results" aria-live="polite"></div>
     </section>
 
+    <section class="integration-section wrap" id="createToken">
+      <div class="section-head">
+        <div><div class="eyebrow">03 / TOKEN ISSUANCE</div><h2>Create with Config <span class="gradient-text">#4.</span></h2></div>
+        <span class="demo-label">GIWA SEPOLIA · TESTNET</span>
+      </div>
+      <p class="hero-lede">Create a new token and its bonding curve using the verified immutable Config #4. The app rechecks the deployment and Config, simulates the exact request, then asks OKX Wallet to sign. No first buy is included.</p>
+      <div class="integration-grid">
+        <label class="integration-card"><small>TOKEN NAME</small><input id="tokenName" type="text" maxlength="64" placeholder="e.g. GIWA Community" autocomplete="off"></label>
+        <label class="integration-card"><small>TOKEN SYMBOL</small><input id="tokenSymbol" type="text" maxlength="16" placeholder="e.g. GIWA" autocomplete="off"></label>
+        <label class="integration-card"><small>METADATA URI</small><input id="tokenMetadataURI" type="url" placeholder="https://… or ipfs://…" autocomplete="off"></label>
+      </div>
+      <div class="integration-actions">
+        <button class="primary-btn" id="createTokenButton" type="button">Review and create token ↗</button>
+        <p id="launchCreateMessage" role="status" aria-live="polite">Ready. Connect OKX Wallet and enter token details. No transaction is sent until you approve it in your wallet.</p>
+      </div>
+      <div class="integration-grid" id="launchCreateResults" aria-live="polite"></div>
+    </section>
+
     <section class="section wrap" id="markets">
       <div class="section-head">
         <div><div class="eyebrow">01 / DISCOVER</div><h2>Explore the <span class="gradient-text">ideas.</span></h2></div>
