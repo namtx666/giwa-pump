@@ -50,7 +50,11 @@ async function getWallet() {
   if (Number.parseInt(await p.request({ method: 'eth_chainId' }), 16) !== CHAIN_ID) throw new Error('Hãy chuyển ví sang GIWA Sepolia.');
   return { p, account: getAddress(accounts[0]) };
 }
-async function block() { return resolveAmmoraFinalizedHead([client], giwaSepoliaAutoRoute.finality); }
+async function block() {
+  const number = await resolveAmmoraFinalizedHead([client], giwaSepoliaAutoRoute.finality);
+  const header = await client.getBlock({ blockNumber: number });
+  return { number, hash: header.hash, timestamp: header.timestamp };
+}
 async function verify(b) {
   await verifyAmmoraV4CoreAtBlock(client, {
     configRegistry: launch.configRegistry, launchFactory: launch.factory,
@@ -103,7 +107,7 @@ async function loadCurve() {
     wrapBtn.disabled = quote.address.toLowerCase() !== deployment.contracts.tokens.wrappedNative.toLowerCase();
     say('Curve đã xác thực tại block ' + b.number + '.');
     await refreshGraduation();
-  } catch (e) { curve = null; state = null; base = null; quote = null; say(e.shortMessage || e.message || 'Không đọc được curve.', true); }
+  } catch (e) { curve = null; state = null; base = null; quote = null; wrapBtn.disabled = true; say(e.shortMessage || e.message || 'Không đọc được curve.', true); }
   finally { loadBtn.disabled = false; }
 }
 async function wrapEth() {
@@ -252,6 +256,8 @@ async function refreshGraduation() {
     const sdk = new AmmoraV4LaunchCurveClient(client, curve, { launchFactory: launch.factory, feePolicy: launch.feePolicy });
     const [s, p] = await Promise.all([sdk.getStateAtBlock(b.number), sdk.getMigrationProgressAtBlock(b.number)]);
     state = s;
+    quoteBtn.disabled = s.status !== 1;
+    graduateBtn.disabled = s.status !== 2;
     gradView.textContent = [
       'Stage: ' + (s.status === 1 ? 'Active' : s.status === 2 ? 'ReadyToMigrate' : s.status === 3 ? 'Migrated' : s.status),
       'Progress: ' + (p.progressBps / 100).toFixed(2) + '%',
