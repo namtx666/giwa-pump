@@ -1,6 +1,6 @@
 import '../app.js';
 import './configs.js';
-
+import './config4-preflight.js';
 // Keep wallet connection independent from third-party SDK loading.
 // A failed SDK import must never prevent the Connect Wallet handler from being registered.
 const CHAIN_ID = 91342;
