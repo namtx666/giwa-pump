@@ -6,7 +6,7 @@ import {
 } from '@ammora-protocol/sdk';
 import {
   createPublicClient, createWalletClient, custom, decodeEventLog, defineChain, encodeFunctionData,
-  erc20Abi, formatUnits, getAddress, http, isAddress, parseUnits,
+  erc20Abi, formatUnits, getAddress, http, isAddress, parseUnits, toEventSelector,
 } from 'viem';
 
 const CHAIN_ID = 91342, RPC = 'https://sepolia-rpc.giwa.io';
@@ -317,7 +317,7 @@ const feedContainer = document.getElementById('launchFeed');
 const feedStatus = document.getElementById('launchStatus');
 const refreshLaunchesButton = document.getElementById('refreshLaunchesButton');
 const launchCreatedAbi = ammoraLaunchFactoryV4Abi.find(item => item.type === 'event' && item.name === 'LaunchCreated');
-const LAUNCH_CREATED_TOPIC = '0x0d8c51804d67b6aa256e855176d3b6f5d0cc3657138b63947cc9eb5a1908d00a';
+const LAUNCH_CREATED_TOPIC = toEventSelector(launchCreatedAbi);
 const LAUNCH_DEPLOYMENT_BLOCK = 36220000n;
 const EXPLORER_API = 'https://sepolia-explorer.giwa.io/api';
 
