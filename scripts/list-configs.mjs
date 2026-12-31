@@ -6,10 +6,28 @@ import {
   resolveAmmoraFinalizedHead,
   verifyAmmoraV4CoreAtBlock,
 } from '@ammora-protocol/sdk';
-import { createPublicClient, http } from 'viem';
+import { createPublicClient, custom, http } from 'viem';
 
 const chain = giwaSepoliaAutoRouteDeployment.chain;
-const client = createPublicClient({ chain, transport: http('https://sepolia-rpc.giwa.io', { retryCount: 0 }) });
+function pacedHttp(url, intervalMs = 1200) {
+  let tail = Promise.resolve();
+  let nextStart = 0;
+  return (parameters) => {
+    const base = http(url, { retryCount: 0 })(parameters);
+    return custom({
+      request: (args) => {
+        const result = tail.then(async () => {
+          await new Promise(resolve => setTimeout(resolve, Math.max(0, nextStart - Date.now())));
+          try { return await base.request(args); }
+          finally { nextStart = Date.now() + intervalMs; }
+        });
+        tail = result.catch(() => undefined);
+        return result;
+      }
+    }, { retryCount: 0 })(parameters);
+  };
+}
+const client = createPublicClient({ chain, transport: pacedHttp('https://sepolia-rpc.giwa.io') });
 if (await client.getChainId() !== 91342) throw new Error('RPC is not GIWA Sepolia');
 const contracts = giwaSepoliaAutoRouteDeployment.contracts.launch;
 const blockNumber = await resolveAmmoraFinalizedHead([client], giwaSepoliaAutoRoute.finality);
