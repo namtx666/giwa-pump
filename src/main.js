@@ -1,3 +1,5 @@
+import '../app.js';
+
 import {
   giwaSepoliaAutoRouteDeployment
 } from '@ammora-protocol/sdk';
