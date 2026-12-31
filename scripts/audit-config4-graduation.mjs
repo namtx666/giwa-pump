@@ -119,21 +119,42 @@ if (rebuiltCurve.length !== 1
   fail('SDK curve builder does not reproduce the on-chain segment from its endpoint-derived capacity.');
 }
 
-const q64 = 1n << 64n;
-const sqrtPriceAtQuoteThreshold = segment.lowerSqrtPrice
-  + config.migrationQuoteThreshold * q64 / segment.liquidity;
-if (sqrtPriceAtQuoteThreshold > segment.upperSqrtPrice) fail('Quote threshold maps beyond the end of the curve segment.');
-const atThreshold = concentratedAmountsForLiquidity({
-  sqrtPriceX64: sqrtPriceAtQuoteThreshold,
+// Find the adjacent Q64.64 prices bracketing the exact quote threshold.
+let sqrtLow = segment.lowerSqrtPrice;
+let sqrtHigh = segment.upperSqrtPrice;
+while (sqrtLow <= sqrtHigh) {
+  const mid = (sqrtLow + sqrtHigh) >> 1n;
+  const amounts = concentratedAmountsForLiquidity({
+    sqrtPriceX64: mid,
+    sqrtMinPriceX64: segment.lowerSqrtPrice,
+    sqrtMaxPriceX64: segment.upperSqrtPrice,
+  }, segment.liquidity, false);
+  if (amounts.quoteAmount <= config.migrationQuoteThreshold) sqrtLow = mid + 1n;
+  else sqrtHigh = mid - 1n;
+}
+const sqrtBelowThreshold = sqrtHigh;
+const sqrtAboveThreshold = sqrtLow;
+const belowThresholdAmounts = concentratedAmountsForLiquidity({
+  sqrtPriceX64: sqrtBelowThreshold,
   sqrtMinPriceX64: segment.lowerSqrtPrice,
   sqrtMaxPriceX64: segment.upperSqrtPrice,
 }, segment.liquidity, false);
-if (atThreshold.quoteAmount !== config.migrationQuoteThreshold) {
-  fail('The Q64.64 threshold price does not reproduce the exact configured quote threshold.');
+const aboveThresholdAmounts = concentratedAmountsForLiquidity({
+  sqrtPriceX64: sqrtAboveThreshold,
+  sqrtMinPriceX64: segment.lowerSqrtPrice,
+  sqrtMaxPriceX64: segment.upperSqrtPrice,
+}, segment.liquidity, false);
+if (belowThresholdAmounts.quoteAmount > config.migrationQuoteThreshold
+  || aboveThresholdAmounts.quoteAmount <= config.migrationQuoteThreshold) {
+  fail('Could not bracket the quote threshold with adjacent Q64.64 prices.');
 }
-const curveBaseSoldAtThreshold = curveBaseCapacity - atThreshold.baseAmount;
-const leftoverBase = config.totalSupply - curveBaseSoldAtThreshold - destination.baseAmount - lockedBase;
-if (leftoverBase < 0n) fail('Modelled curve sale, destination LP and locked vesting exceed total supply.');
+const curveBaseSoldLowerBound = curveBaseCapacity - belowThresholdAmounts.baseAmount;
+const curveBaseSoldUpperBound = curveBaseCapacity - aboveThresholdAmounts.baseAmount;
+const leftoverBaseMinimum = config.totalSupply - curveBaseSoldUpperBound - destination.baseAmount - lockedBase;
+const leftoverBaseMaximum = config.totalSupply - curveBaseSoldLowerBound - destination.baseAmount - lockedBase;
+if (leftoverBaseMinimum < 0n || leftoverBaseMaximum < leftoverBaseMinimum) {
+  fail('Modelled curve sale, destination LP and locked vesting exceed total supply.');
+}
 
 const boundaryMath = [-1n, 0n, 1n].map((delta) => {
   const candidateThreshold = config.migrationQuoteThreshold + delta;
@@ -159,7 +180,7 @@ const [quoteSymbol, quoteDecimals] = await Promise.all([
 ]);
 if (quoteSymbol !== 'WETH' || quoteDecimals !== 18) fail('Pinned quote token metadata is not WETH/18.');
 
-const leftoverBlocked = leftoverBase > 0n && /^0x0{40}$/i.test(config.leftoverReceiver);
+const leftoverBlocked = leftoverBaseMinimum > 0n && /^0x0{40}$/i.test(config.leftoverReceiver);
 const report = {
   status: leftoverBlocked ? 'blocked_unqualified' : 'static_config_and_reserve_math_passed',
   blockNumber: blockNumber.toString(),
@@ -180,10 +201,10 @@ const report = {
     totalSupplyRaw: config.totalSupply.toString(),
     curveBaseCapacityRaw: curveBaseCapacity.toString(),
     curveBaseCapacityTokens: formatUnits(curveBaseCapacity, config.tokenDecimals),
-    modelledBaseSoldAtQuoteThresholdRaw: curveBaseSoldAtThreshold.toString(),
-    modelledBaseSoldAtQuoteThresholdTokens: formatUnits(curveBaseSoldAtThreshold, config.tokenDecimals),
-    modelledBaseRemainingAtThresholdRaw: atThreshold.baseAmount.toString(),
-    leftoverBaseRaw: leftoverBase.toString(),
+    modelledBaseSoldLowerBoundRaw: curveBaseSoldLowerBound.toString(),
+    modelledBaseSoldUpperBoundRaw: curveBaseSoldUpperBound.toString(),
+    leftoverBaseMinimumRaw: leftoverBaseMinimum.toString(),
+    leftoverBaseMaximumRaw: leftoverBaseMaximum.toString(),
     leftoverReceiver: config.leftoverReceiver,
     destinationRequiredRaw: destination.baseAmount.toString(),
     destinationRequiredTokens: formatUnits(destination.baseAmount, config.tokenDecimals),
@@ -191,7 +212,8 @@ const report = {
     lockedVestingTokens: formatUnits(lockedBase, config.tokenDecimals),
     migrationBaseThresholdRaw: config.migrationBaseThreshold.toString(),
     creatorPermanentLockedBps: config.liquidityDistribution.creatorPermanentLockedBps,
-    totalReconciledRaw: (curveBaseSoldAtThreshold + destination.baseAmount + lockedBase + leftoverBase).toString(),
+    totalReconciledAtMinLeftoverRaw: (curveBaseSoldUpperBound + destination.baseAmount + lockedBase + leftoverBaseMinimum).toString(),
+    totalReconciledAtMaxLeftoverRaw: (curveBaseSoldLowerBound + destination.baseAmount + lockedBase + leftoverBaseMaximum).toString(),
   },
   curve: {
     lowerSqrtPriceX64: segment.lowerSqrtPrice.toString(),
@@ -201,8 +223,12 @@ const report = {
     fullCurveBaseCapacityRaw: curveBaseCapacity.toString(),
     fullCurveQuoteCapacityRaw: curveQuoteCapacity.toString(),
     quoteThresholdFractionBps: (config.migrationQuoteThreshold * 10_000n / curveQuoteCapacity).toString(),
-    sqrtPriceAtQuoteThresholdX64: sqrtPriceAtQuoteThreshold.toString(),
-    modelledBaseSoldAtQuoteThresholdRaw: curveBaseSoldAtThreshold.toString(),
+    sqrtBelowQuoteThresholdX64: sqrtBelowThreshold.toString(),
+    sqrtAboveQuoteThresholdX64: sqrtAboveThreshold.toString(),
+    quoteAtSqrtBelowRaw: belowThresholdAmounts.quoteAmount.toString(),
+    quoteAtSqrtAboveRaw: aboveThresholdAmounts.quoteAmount.toString(),
+    modelledBaseSoldLowerBoundRaw: curveBaseSoldLowerBound.toString(),
+    modelledBaseSoldUpperBoundRaw: curveBaseSoldUpperBound.toString(),
   },
   sdkBoundaryMathOnly: { tested: true, cases: boundaryMath },
   destination: {
@@ -222,5 +248,5 @@ const report = {
 };
 console.log(asJson(report));
 if (leftoverBlocked) {
-  fail('Config leaves base-token inventory after the modelled graduation fill but config.leftoverReceiver is the zero address. Confirm the contract handling before launch.');
+  fail('Even the minimum modelled leftover base inventory has a zero config.leftoverReceiver. Confirm the contract handling before launch.');
 }
