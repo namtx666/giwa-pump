@@ -33,6 +33,7 @@ jobs:
       - name: Audit Config #4 Graduation reserves (read-only)
         run: npm run audit:config4
       - name: Build
+        if: always()
         run: npm run build
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
