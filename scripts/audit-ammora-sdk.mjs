@@ -47,6 +47,9 @@ console.log('AmmoraV4LaunchCurveClient methods verified:', verifiedCurveMethods.
 if (!Array.isArray(sdk.ammoraLaunchFactoryV4Abi) || !Array.isArray(sdk.ammoraLaunchPoolV4Abi)) {
   throw new Error('SDK 0.4.4 is missing the GIWA V4 factory or curve ABI.');
 }
+if (!sdk.ammoraLaunchFactoryV4Abi.some(item => item.type === 'event' && item.name === 'LaunchCreated')) {
+  throw new Error('SDK factory ABI is missing LaunchCreated for live market discovery.');
+}
 const factoryFunctions = new Set(sdk.ammoraLaunchFactoryV4Abi.filter(item => item.type === 'function').map(item => item.name));
 const curveFunctions = new Set(sdk.ammoraLaunchPoolV4Abi.filter(item => item.type === 'function').map(item => item.name));
 for (const name of ['tokenForCurve', 'curveForToken']) {
