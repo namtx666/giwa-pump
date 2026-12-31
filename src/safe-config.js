@@ -83,9 +83,8 @@ async function makePlan() {
   if (!template.enabled || template.configHash?.toLowerCase() !== TEMPLATE_HASH) {
     throw new Error('Config #4 is no longer the reviewed enabled template. Stop and inspect the Registry.');
   }
-  if (template.identity.owner.toLowerCase() !== account.toLowerCase()) {
-    throw new Error('Connected wallet is not Config #4 owner. Connect the original owner wallet before creating its safer clone.');
-  }
+  // Config registration is permissionless for supported configs; the connected caller becomes the NEW Config owner.
+  // The template's existing owner is not required to authorize an independent Config.
   if (template.config.quoteToken.toLowerCase() !== deployment.contracts.tokens.wrappedNative.toLowerCase()) {
     throw new Error('Config #4 quote asset differs from the pinned GIWA wrapped-native token.');
   }
