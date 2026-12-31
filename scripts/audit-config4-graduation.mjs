@@ -200,6 +200,10 @@ if (quoteSymbol !== 'WETH' || quoteDecimals !== 18) fail('Pinned quote token met
 
 const report = {
   status: 'static_config_and_reserve_math_passed',
+  warnings: [
+    ...(/^0x0{40}$/i.test(config.leftoverReceiver) && leftoverBaseMinimum > 0n ? ['leftoverReceiver is zero; post-migration leftover-token recovery is not proven.'] : []),
+    ...(quoteSurplus > 0n ? ['Quote surplus remains after destination liquidity; its final recipient/retention path requires deployed-adapter verification.'] : []),
+  ],
   blockNumber: blockNumber.toString(),
   configId: CONFIG_ID.toString(),
   configHash: entry.configHash,
@@ -223,7 +227,6 @@ const report = {
     modelledBaseSoldUpperBoundRaw: curveBaseSoldUpperBound.toString(),
     leftoverBaseMinimumRaw: leftoverBaseMinimum.toString(),
     leftoverBaseMaximumRaw: leftoverBaseMaximum.toString(),
-    leftoverReceiver: config.leftoverReceiver,
     destinationRequiredRaw: destination.baseAmount.toString(),
     destinationRequiredTokens: formatUnits(destination.baseAmount, config.tokenDecimals),
     destinationSqrtPriceAtGraduationX64: range.sqrtPriceX64.toString(),
