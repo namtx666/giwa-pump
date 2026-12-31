@@ -244,7 +244,7 @@ button?.addEventListener('click', async () => {
       pollingInterval: 6_000,
       confirmations: 13,
     });
-    if (receipt.status !== 'success') throw new Error(`Launch transaction reverted: ${hash}`);
+    if (receipt.status !== 'success') { submittedHash = null; throw new Error(`Launch transaction reverted: ${hash}`); }
     const canonical = await client.getBlock({ blockNumber: receipt.blockNumber });
     if (canonical.hash !== receipt.blockHash) throw new Error('Receipt block is not canonical. Do not resend; reconcile this transaction.');
 
@@ -268,6 +268,7 @@ button?.addEventListener('click', async () => {
     addResult('Confirmed block', receipt.blockNumber.toString());
     addResult('Creator', created.creator);
     showMessage('Token and bonding curve created and verified from the confirmed receipt.');
+    submittedHash = null;
     window.dispatchEvent(new CustomEvent('giwa-pump-launch-created', { detail: { token: created.token, curve: created.curve } }));
   } catch (error) {
     if (submittedHash) {
@@ -276,6 +277,6 @@ button?.addEventListener('click', async () => {
       showMessage(error?.shortMessage || error?.message || 'Token creation failed before submission. Check the wallet and network.', true);
     }
   } finally {
-    button.disabled = !(window.giwaPumpConfig4Preflight && acceptConfig4Terms?.checked);
+    button.disabled = Boolean(submittedHash) || !(window.giwaPumpConfig4Preflight && acceptConfig4Terms?.checked);
   }
 });
