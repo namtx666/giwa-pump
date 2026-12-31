@@ -1,18 +1,9 @@
 import '../app.js';
 
-import {
-  giwaSepoliaAutoRouteDeployment
-} from '@ammora-protocol/sdk';
-import {
-  createPublicClient,
-  defineChain,
-  formatEther,
-  http
-} from 'viem';
-
+// Keep wallet connection independent from third-party SDK loading.
+// A failed SDK import must never prevent the Connect Wallet handler from being registered.
 const CHAIN_ID = 91342;
 const RPC_URL = 'https://sepolia-rpc.giwa.io';
-const DATA_API_URL = 'https://ammora-giwa-sepolia-data.fly.dev';
 const walletButton = document.getElementById('walletButton');
 const integrationPanel = document.getElementById('ammoraIntegration');
 const walletState = document.getElementById('walletState');
@@ -23,24 +14,9 @@ const factoryState = document.getElementById('factoryState');
 const refreshButton = document.getElementById('verifyDeployment');
 const statusLine = document.getElementById('integrationMessage');
 
-const giwaSepolia = defineChain({
-  id: CHAIN_ID,
-  name: 'GIWA Sepolia',
-  nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
-  rpcUrls: { default: { http: [RPC_URL] } },
-  blockExplorers: {
-    default: { name: 'GIWA Explorer', url: 'https://sepolia-explorer.giwa.io' }
-  },
-  testnet: true
-});
-
-const publicClient = createPublicClient({
-  chain: giwaSepolia,
-  transport: http(RPC_URL)
-});
+let sdkDeploymentPromise;
 
 function getProvider() {
-  // Prefer the explicit OKX injection when it is available.
   return window.okxwallet || window.ethereum || null;
 }
 
@@ -48,9 +24,42 @@ function shortAddress(address) {
   return address ? `${address.slice(0, 6)}…${address.slice(-4)}` : 'Not connected';
 }
 
+function formatEther(hexValue) {
+  const value = BigInt(hexValue);
+  const whole = value / 10n ** 18n;
+  const fraction = (value % 10n ** 18n).toString().padStart(18, '0').replace(/0+$/, '');
+  return fraction ? `${whole}.${fraction}` : whole.toString();
+}
+
 function setMessage(message, isError = false) {
   statusLine.textContent = message;
   statusLine.dataset.state = isError ? 'error' : 'info';
+}
+
+async function rpc(method, params = []) {
+  const response = await fetch(RPC_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
+  });
+  if (!response.ok) throw new Error(`GIWA RPC HTTP ${response.status}`);
+  const payload = await response.json();
+  if (payload.error) throw new Error(payload.error.message || `GIWA RPC error: ${method}`);
+  return payload.result;
+}
+
+async function loadSdkDeployment() {
+  sdkDeploymentPromise ??= import('@ammora-protocol/sdk').then((sdk) => {
+    const deployment = sdk.giwaSepoliaAutoRouteDeployment;
+    if (!deployment) {
+      throw new Error('SDK 0.4.4 does not export giwaSepoliaAutoRouteDeployment.');
+    }
+    if (deployment.chain?.id !== CHAIN_ID) {
+      throw new Error(`SDK catalog chain mismatch: ${deployment.chain?.id ?? 'unknown'}`);
+    }
+    return deployment;
+  });
+  return sdkDeploymentPromise;
 }
 
 async function switchToGiwa(provider) {
@@ -72,6 +81,10 @@ async function switchToGiwa(provider) {
         blockExplorerUrls: ['https://sepolia-explorer.giwa.io']
       }]
     });
+    await provider.request({
+      method: 'wallet_switchEthereumChain',
+      params: [{ chainId: chainHex }]
+    });
   }
 }
 
@@ -80,14 +93,18 @@ async function updateWalletState() {
   if (!provider) {
     walletState.textContent = 'No EVM wallet detected';
     walletButton.textContent = 'Connect wallet';
+    walletButton.dataset.connected = 'false';
     return null;
   }
+
   const accounts = await provider.request({ method: 'eth_accounts' });
   if (!accounts?.length) {
     walletState.textContent = 'Not connected';
     walletButton.textContent = 'Connect wallet';
+    walletButton.dataset.connected = 'false';
     return null;
   }
+
   const chainHex = await provider.request({ method: 'eth_chainId' });
   const chainId = Number.parseInt(chainHex, 16);
   walletState.textContent = `${shortAddress(accounts[0])} · ${chainId === CHAIN_ID ? 'GIWA Sepolia' : 'Wrong network'}`;
@@ -96,60 +113,68 @@ async function updateWalletState() {
   return { account: accounts[0], chainId };
 }
 
+async function refreshReadOnlyStatus(account) {
+  refreshButton.disabled = true;
+  balanceState.textContent = account ? 'Checking…' : 'Connect wallet to read balance';
+  deploymentState.textContent = 'Checking GIWA Sepolia…';
+
+  try {
+    const tasks = [rpc('eth_blockNumber')];
+    if (account) tasks.push(rpc('eth_getBalance', [account, 'latest']));
+    const results = await Promise.all(tasks);
+    const blockNumber = BigInt(results[0]).toString();
+    balanceState.textContent = account ? `${formatEther(results[1])} ETH` : 'Connect wallet to read balance';
+
+    try {
+      const deployment = await loadSdkDeployment();
+      const { configRegistry, factory } = deployment.contracts.launch;
+      const [registryCode, factoryCode] = await Promise.all([
+        rpc('eth_getCode', [configRegistry, 'latest']),
+        rpc('eth_getCode', [factory, 'latest'])
+      ]);
+      if (!registryCode || registryCode === '0x') throw new Error('No bytecode found at the SDK Config Registry address.');
+      if (!factoryCode || factoryCode === '0x') throw new Error('No bytecode found at the SDK Launch Factory address.');
+
+      deploymentState.textContent = `SDK catalog loaded · Chain ${deployment.chain.id} · Block ${blockNumber}`;
+      registryState.textContent = configRegistry;
+      factoryState.textContent = factory;
+      integrationPanel.dataset.state = 'success';
+    } catch (sdkError) {
+      deploymentState.textContent = 'SDK catalog unavailable';
+      registryState.textContent = 'Not verified';
+      factoryState.textContent = 'Not verified';
+      integrationPanel.dataset.state = 'warning';
+      setMessage(`Wallet connection is independent of the SDK. SDK check: ${sdkError?.message || 'could not load'}`, true);
+    }
+  } catch (error) {
+    deploymentState.textContent = 'GIWA RPC check failed';
+    if (!account) balanceState.textContent = 'Unavailable';
+    integrationPanel.dataset.state = 'error';
+    setMessage(error?.message || 'Could not read GIWA Sepolia.', true);
+  } finally {
+    refreshButton.disabled = false;
+  }
+}
+
 async function connectWallet() {
   const provider = getProvider();
   if (!provider) {
     setMessage('OKX Wallet was not detected. Open this site in the browser where the OKX extension is enabled.', true);
     return;
   }
+
+  walletButton.disabled = true;
   try {
     const accounts = await provider.request({ method: 'eth_requestAccounts' });
-    if (!accounts?.length) throw new Error('No account was returned by the wallet.');
+    if (!accounts?.length) throw new Error('Wallet did not return an account.');
     await switchToGiwa(provider);
-    await updateWalletState();
-    await refreshReadOnlyStatus(accounts[0]);
-    setMessage('Wallet connected. The checks below are read-only; no transaction has been sent.');
+    const wallet = await updateWalletState();
+    await refreshReadOnlyStatus(wallet?.account || accounts[0]);
+    setMessage('Wallet connected on GIWA Sepolia. Read-only checks only; no transaction was sent.');
   } catch (error) {
     setMessage(error?.shortMessage || error?.message || 'Wallet connection was cancelled.', true);
-  }
-}
-
-async function refreshReadOnlyStatus(account) {
-  refreshButton.disabled = true;
-  deploymentState.textContent = 'Checking GIWA Sepolia…';
-  registryState.textContent = 'Checking…';
-  factoryState.textContent = 'Checking…';
-  balanceState.textContent = 'Checking…';
-  try {
-    const deployment = giwaSepoliaAutoRouteDeployment;
-    if (deployment.chain.id !== CHAIN_ID) {
-      throw new Error(`SDK catalog chain mismatch: ${deployment.chain.id}`);
-    }
-    const { configRegistry, factory } = deployment.contracts.launch;
-    const [blockNumber, registryCode, factoryCode, balance] = await Promise.all([
-      publicClient.getBlockNumber(),
-      publicClient.getCode({ address: configRegistry }),
-      publicClient.getCode({ address: factory }),
-      account ? publicClient.getBalance({ address: account }) : Promise.resolve(null)
-    ]);
-
-    if (!registryCode || registryCode === '0x') throw new Error('No bytecode found at the SDK Config Registry address.');
-    if (!factoryCode || factoryCode === '0x') throw new Error('No bytecode found at the SDK Launch Factory address.');
-
-    deploymentState.textContent = `SDK catalog loaded · Chain ${deployment.chain.id} · Block ${blockNumber.toString()}`;
-    registryState.textContent = configRegistry;
-    factoryState.textContent = factory;
-    balanceState.textContent = balance === null ? 'Connect wallet to read balance' : `${formatEther(balance)} ETH`;
-    integrationPanel.dataset.state = 'success';
-  } catch (error) {
-    deploymentState.textContent = 'Deployment check failed';
-    registryState.textContent = 'Not verified';
-    factoryState.textContent = 'Not verified';
-    balanceState.textContent = 'Unavailable';
-    integrationPanel.dataset.state = 'error';
-    setMessage(error?.shortMessage || error?.message || 'Could not verify the SDK deployment.', true);
   } finally {
-    refreshButton.disabled = false;
+    walletButton.disabled = false;
   }
 }
 
@@ -158,9 +183,6 @@ refreshButton.addEventListener('click', async () => {
   try {
     const wallet = await updateWalletState();
     await refreshReadOnlyStatus(wallet?.account);
-    if (integrationPanel.dataset.state === 'success') {
-      setMessage('SDK deployment and on-chain bytecode checks completed. No transaction was sent.');
-    }
   } catch (error) {
     setMessage(error?.message || 'Read-only check failed.', true);
   }
@@ -174,10 +196,10 @@ if (provider?.on) {
 
 (async () => {
   try {
-    await updateWalletState();
-    await refreshReadOnlyStatus(null);
-    setMessage('Read-only SDK check ready. Connect OKX Wallet to also read its test ETH balance.');
+    const wallet = await updateWalletState();
+    await refreshReadOnlyStatus(wallet?.account);
+    if (!wallet) setMessage('Ready. Connect OKX Wallet to continue; no transaction will be sent.');
   } catch (error) {
-    setMessage(error?.message || 'The SDK read-only check could not start.', true);
+    setMessage(error?.message || 'The wallet status check could not start.', true);
   }
 })();
