@@ -185,10 +185,38 @@ button?.addEventListener('click', async () => {
       value: txValue,
       blockNumber,
     });
+    const [estimatedGas, gasPrice] = await Promise.all([
+      client.estimateGas({ account, to: contracts.factory, data: transaction.data, value: txValue }),
+      client.getGasPrice(),
+    ]);
+    const estimatedNetworkFee = estimatedGas * gasPrice;
+    if (balance < txValue + estimatedNetworkFee) {
+      throw new Error('Wallet balance cannot cover the configured creation fee plus estimated gas.');
+    }
 
     const feeEth = formatUnits(txValue, 18);
+    const networkFeeEth = formatUnits(estimatedNetworkFee, 18);
+    addResult('Static reserve qualification', reserveQualification.status);
+    addResult('Actual curve fee / creator share',
+      (entry.config.cliffFeeBps / 100).toFixed(2) + '% / ' +
+      (entry.config.creatorShareOfNonProtocolBps / 100).toFixed(2) + '%');
+    addResult('Destination pool requirement',
+      formatUnits(reserveQualification.destinationBaseRequired, tokenDecimals) + ' base + ' +
+      formatUnits(reserveQualification.destinationQuoteRequired, 18) + ' WETH');
+    addResult('Remaining base inventory',
+      formatUnits(reserveQualification.leftoverBaseMinimum, tokenDecimals) + '–' +
+      formatUnits(reserveQualification.leftoverBaseMaximum, tokenDecimals) +
+      ' tokens; leftover receiver: ' + entry.config.leftoverReceiver);
     const confirmed = window.confirm(
-      `Create token on GIWA Sepolia?\n\nName: ${name}\nSymbol: ${symbol}\nConfig: #4\nDecimals: ${tokenDecimals}\nPool creation fee: ${feeEth} ETH\n\nThe wallet will ask you to review and sign one transaction. No first buy is included.`
+      'Create token on GIWA Sepolia?\n\nName: ' + name +
+      '\nSymbol: ' + symbol + '\nConfig: #4\nDecimals: ' + tokenDecimals +
+      '\nActual curve fee: ' + (entry.config.cliffFeeBps / 100).toFixed(2) + '%' +
+      '\nCreator share of non-protocol fees: ' + (entry.config.creatorShareOfNonProtocolBps / 100).toFixed(2) + '%' +
+      '\nPool creation fee: ' + feeEth + ' ETH' +
+      '\nEstimated gas: ' + estimatedGas +
+      '\nEstimated network fee: ' + networkFeeEth + ' ETH' +
+      '\n\nStatic reserve math passed; live migration simulation remains pending until this curve reaches ReadyToMigrate.' +
+      '\nNo first buy is included.'
     );
     if (!confirmed) {
       showMessage('Cancelled before wallet signature. No transaction was sent.');
