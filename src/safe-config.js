@@ -1,3 +1,4 @@
+import { qualifyConfig4Graduation } from './config4-qualification.js';
 import {
   assertAmmoraV4Config,
   buildCreateAmmoraV4Config,
@@ -92,6 +93,8 @@ async function makePlan() {
   // Copy every reviewed economic field and change only the leftover receiver.
   const config = { ...template.config, leftoverReceiver: account };
   assertAmmoraV4Config(config, template.segments);
+  const reserve = qualifyConfig4Graduation(config, template.segments);
+  if (reserve.leftoverReceiverIsZero) throw new Error('The safer Config still has a zero leftover receiver.');
   if (config.leftoverReceiver.toLowerCase() === '0x0000000000000000000000000000000000000000') {
     throw new Error('Refusing a zero leftover receiver.');
   }
@@ -107,7 +110,7 @@ async function makePlan() {
   if (balance < networkFee) throw new Error('Insufficient test ETH for the estimated Config registration gas.');
   return {
     account, config, segments: template.segments, transaction,
-    blockNumber, blockHash: block.hash, gas, networkFee,
+    blockNumber, blockHash: block.hash, gas, networkFee, reserve,
     reviewHash: keccak256(data),
   };
 }
@@ -129,6 +132,8 @@ previewButton?.addEventListener('click', async () => {
     addRow('Curve fee / Creator share', (plan.config.cliffFeeBps / 100).toFixed(2) + '% / ' + (plan.config.creatorShareOfNonProtocolBps / 100).toFixed(2) + '%');
     addRow('Quote target', formatUnits(plan.config.migrationQuoteThreshold, 18) + ' WETH');
     addRow('Static Config validation', 'Passed');
+    addRow('Static Graduation reserve math', 'Passed');
+    addRow('Modelled leftover token range', formatUnits(plan.reserve.leftoverBaseMinimum, plan.config.tokenDecimals) + '–' + formatUnits(plan.reserve.leftoverBaseMaximum, plan.config.tokenDecimals));
     addRow('Registration simulation', 'Passed · no transaction sent');
     addRow('Preview block', plan.blockNumber.toString());
     addRow('Review hash', plan.reviewHash);
