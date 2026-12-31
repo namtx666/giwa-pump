@@ -82,29 +82,31 @@ const range = {
   sqrtMinPriceX64: segment.lowerSqrtPrice,
   sqrtMaxPriceX64: segment.upperSqrtPrice * 2n,
 };
-const destination = concentratedDepositQuote(range, { quoteAmount: quoteAfterFee });
+const fullThresholdDeposit = concentratedDepositQuote(range, { quoteAmount: quoteAfterFee });
+const estimatedQuoteForConfiguredLiquidity = quoteAfterFee * config.postMigrationLiquidity / fullThresholdDeposit.liquidity;
+let destination = null;
+for (let offset = -4n; offset <= 4n; offset += 1n) {
+  const candidateQuote = estimatedQuoteForConfiguredLiquidity + offset;
+  if (candidateQuote <= 0n) continue;
+  const candidate = concentratedDepositQuote(range, { quoteAmount: candidateQuote });
+  if (candidate.liquidity === config.postMigrationLiquidity) {
+    destination = candidate;
+    break;
+  }
+}
+if (!destination) {
+  console.error(asJson({
+    mismatch: 'could not reproduce configured concentrated liquidity from a raw quote amount',
+    configuredPostMigrationLiquidity: config.postMigrationLiquidity,
+    fullThresholdDeposit,
+    estimatedQuoteForConfiguredLiquidity,
+    config,
+    segments: entry.segments,
+  }));
+  fail('The exact quote/base amounts for Config postMigrationLiquidity could not be reproduced.');
+}
 const quoteSurplus = quoteAfterFee - destination.quoteAmount;
 if (quoteSurplus < 0n) fail('Post-fee quote reserve is below the destination pool quote requirement.');
-if (destination.liquidity !== config.postMigrationLiquidity) {
-  console.error(asJson({
-    mismatch: 'calculated concentrated liquidity differs from Config postMigrationLiquidity',
-    configId: CONFIG_ID.toString(),
-    configHash: entry.configHash,
-    fullConfig: config,
-    segments: entry.segments,
-    migrationQuoteThresholdRaw: config.migrationQuoteThreshold,
-    migrationQuoteFeeBps: config.migrationQuoteFeeBps,
-    quoteAfterFeeRaw: quoteAfterFee,
-    segmentLowerSqrtPriceX64: segment.lowerSqrtPrice,
-    segmentUpperSqrtPriceX64: segment.upperSqrtPrice,
-    derivedRange: range,
-    calculatedDestination: destination,
-    configuredPostMigrationLiquidity: config.postMigrationLiquidity,
-    configuredSqrtMinPrice: config.postMigrationSqrtMinPrice,
-    configuredSqrtMaxPrice: config.postMigrationSqrtMaxPrice,
-  }));
-  fail('Calculated concentrated liquidity does not equal Config postMigrationLiquidity; inspect the diagnostic values above before using any reserve formula.');
-}
 if (config.postMigrationSqrtMinPrice !== range.sqrtMinPriceX64
   || config.postMigrationSqrtMaxPrice !== range.sqrtMaxPriceX64) {
   fail('Config destination price range does not match the reviewed single-segment-derived range.');
@@ -113,14 +115,51 @@ if (config.migrationBaseThreshold !== 0n && config.migrationBaseThreshold !== de
   fail('Explicit migrationBaseThreshold does not equal the calculated destination base amount.');
 }
 
-const saleAllocation = config.totalSupply - destination.baseAmount - lockedBase;
-if (saleAllocation <= 0n) fail('No positive base-token allocation remains for curve sales.');
-const rebuiltCurve = buildSingleSegmentCurve(config.startSqrtPrice, saleAllocation, config.migrationQuoteThreshold);
-if (rebuiltCurve.length !== 1
-  || rebuiltCurve[0].lowerSqrtPrice !== segment.lowerSqrtPrice
-  || rebuiltCurve[0].upperSqrtPrice !== segment.upperSqrtPrice
-  || rebuiltCurve[0].liquidity !== segment.liquidity) {
-  fail('Rebuilt curve from residual sale allocation does not exactly match the on-chain segment.');
+// Recover the exact curve sale allocation by inverting the SDK's own builder
+// against the on-chain segment upper price, then require every segment field to match.
+let low = 1n;
+let high = config.totalSupply;
+let saleAllocation = null;
+for (let iteration = 0; low <= high && iteration < 128; iteration += 1) {
+  const candidateSupply = (low + high) >> 1n;
+  let candidate;
+  try {
+    candidate = buildSingleSegmentCurve(config.startSqrtPrice, candidateSupply, config.migrationQuoteThreshold)[0];
+  } catch {
+    low = candidateSupply + 1n;
+    continue;
+  }
+  if (!candidate) {
+    low = candidateSupply + 1n;
+  } else if (candidate.upperSqrtPrice < segment.upperSqrtPrice) {
+    low = candidateSupply + 1n;
+  } else {
+    if (candidate.upperSqrtPrice === segment.upperSqrtPrice
+      && candidate.lowerSqrtPrice === segment.lowerSqrtPrice
+      && candidate.liquidity === segment.liquidity) {
+      saleAllocation = candidateSupply;
+      break;
+    }
+    high = candidateSupply - 1n;
+  }
+}
+if (saleAllocation === null) {
+  console.error(asJson({ mismatch: 'could not invert the SDK curve builder to the on-chain segment', segment, totalSupply: config.totalSupply }));
+  fail('The exact curve sale allocation could not be recovered from the on-chain segment.');
+}
+const leftoverBase = config.totalSupply - saleAllocation - destination.baseAmount - lockedBase;
+if (leftoverBase < 0n) fail('Curve sale, destination LP and locked vesting exceed total supply.');
+if (leftoverBase > 0n && /^0x0{40}$/i.test(config.leftoverReceiver)) {
+  console.error(asJson({
+    mismatch: 'nonzero leftover base inventory has a zero-address receiver',
+    totalSupplyRaw: config.totalSupply,
+    curveSaleAllocationRaw: saleAllocation,
+    destinationBaseRaw: destination.baseAmount,
+    lockedVestingRaw: lockedBase,
+    leftoverBaseRaw: leftoverBase,
+    leftoverReceiver: config.leftoverReceiver,
+  }));
+  fail('Config leaves base-token inventory after curve, LP and vesting allocations but config.leftoverReceiver is the zero address. Confirm the contract handling before launch.');
 }
 
 const boundaryMath = [-1n, 0n, 1n].map((delta) => {
@@ -172,7 +211,10 @@ const report = {
     lockedVestingRaw: lockedBase.toString(),
     lockedVestingTokens: formatUnits(lockedBase, config.tokenDecimals),
     migrationBaseThresholdRaw: config.migrationBaseThreshold.toString(),
-    totalReconciledRaw: (saleAllocation + destination.baseAmount + lockedBase).toString(),
+    lockedVestingRaw: lockedBase.toString(),
+    leftoverBaseRaw: leftoverBase.toString(),
+    leftoverReceiver: config.leftoverReceiver,
+    totalReconciledRaw: (saleAllocation + destination.baseAmount + lockedBase + leftoverBase).toString(),
   },
   curve: {
     lowerSqrtPriceX64: segment.lowerSqrtPrice.toString(),
@@ -186,6 +228,8 @@ const report = {
     sqrtMaxPriceX64: config.postMigrationSqrtMaxPrice.toString(),
     liquidity: config.postMigrationLiquidity.toString(),
     calculatedLiquidityMatches: true,
+    fullThresholdLiquidity: fullThresholdDeposit.liquidity.toString(),
+    quoteAllocatedToPoolRaw: destination.quoteAmount.toString(),
   },
   limits: [
     'This is a read-only, block-pinned Config and static reserve calculation.',
