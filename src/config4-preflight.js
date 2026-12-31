@@ -142,9 +142,9 @@ button?.addEventListener('click', async () => {
     addRow('WETH runtime hash', 'Matches reviewed GIWA pin');
     addRow('Static Graduation reserve math', 'Passed at the pinned threshold price');
     addRow('Modelled curve base sold', formatUnits(reserve.curveBaseSoldUpperBound, config.tokenDecimals) + ' tokens (conservative upper bound)');
-    addRow('Destination liquidity requirement', formatUnits(reserve.destinationBaseRequired, config.tokenDecimals) + ' tokens + ' + formatUnits(reserve.destinationQuoteRequired, quoteDecimals) + ' ' + symbol);
-    addRow('Quote reserve after migration fee', formatUnits(reserve.quoteAfterFee, quoteDecimals) + ' ' + symbol);
-    addRow('Remaining quote surplus', formatUnits(reserve.quoteSurplus, quoteDecimals) + ' ' + symbol);
+    addRow('Destination liquidity requirement', formatUnits(reserve.destinationBaseRequired, config.tokenDecimals) + ' tokens + ' + formatUnits(reserve.destinationQuoteRequired, decimals) + ' ' + symbol);
+    addRow('Quote reserve after migration fee', formatUnits(reserve.quoteAfterFee, decimals) + ' ' + symbol);
+    addRow('Remaining quote surplus', formatUnits(reserve.quoteSurplus, decimals) + ' ' + symbol);
     addRow('Remaining base inventory', formatUnits(reserve.leftoverBaseMinimum, config.tokenDecimals) + '–' + formatUnits(reserve.leftoverBaseMaximum, config.tokenDecimals) + ' tokens');
     addRow('Leftover receiver', reserve.leftoverReceiverIsZero ? 'Zero address; post-migration withdrawal is a separate unresolved path.' : config.leftoverReceiver);
     addRow('Live migration simulation', 'Pending: no Config #4 launch curve exists yet.');
