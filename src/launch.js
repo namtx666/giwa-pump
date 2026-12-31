@@ -90,6 +90,7 @@ button?.addEventListener('click', async () => {
   let submittedHash;
 
   try {
+    throw new Error('Config #4 launch is temporarily disabled: Graduation reserve qualification is not complete. No wallet signature or transaction was requested.');
     const name = nameInput.value.trim();
     const symbol = symbolInput.value.trim();
     const metadataURI = metadataInput.value.trim();
