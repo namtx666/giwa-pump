@@ -22,3 +22,14 @@
 .config-json-details { margin-top: 14px; border-top: 1px solid #343b50; padding-top: 12px; }
 .config-json-details summary { color: #c5b9ff; cursor: pointer; font-size: 12px; }
 .config-json { max-height: 440px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #d1d8e8; background: #0b101b; border: 1px solid #283146; border-radius: 8px; padding: 12px; font: 11px/1.6 "DM Mono", monospace; margin: 12px 0 0; }
+
+
+/* Live launch and lifecycle panels */
+.preformatted { white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.7; }
+.launch-addresses { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0; font-size: 12px; }
+.launch-addresses a { color: var(--accent, #9b8cff); text-decoration: none; overflow-wrap: anywhere; }
+#curveDetails .integration-card strong { overflow-wrap: anywhere; }
+#tradePlanView, #graduationView { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+#curveMessage[data-state="error"] { color: #ff8c8c; }
+#curveMessage[data-state="info"] { color: var(--muted, #a9afc2); }
+#launchStatus { color: var(--muted, #a9afc2); margin: 10px 0 18px; }

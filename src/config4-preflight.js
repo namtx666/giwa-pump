@@ -1,3 +1,4 @@
+import { qualifyConfig4Graduation } from './config4-qualification.js';
 import {
   assertAmmoraV4Config,
   getAmmoraV4ConfigAtBlock,
@@ -44,6 +45,13 @@ function pacedHttp(url, intervalMs = 600) {
 const button = document.getElementById('verifyConfig4Button');
 const message = document.getElementById('config4Message');
 const results = document.getElementById('config4Results');
+const createButton = document.getElementById('createTokenButton');
+const acceptConfig4Terms = document.getElementById('acceptConfig4Terms');
+window.giwaPumpConfig4Preflight = null;
+function updateCreateAvailability() {
+  if (createButton) createButton.disabled = !(window.giwaPumpConfig4Preflight && acceptConfig4Terms?.checked);
+}
+acceptConfig4Terms?.addEventListener('change', updateCreateAvailability);
 
 function showMessage(value, error = false) {
   message.textContent = value;
@@ -97,6 +105,7 @@ button?.addEventListener('click', async () => {
       throw new Error('Config #4 hash differs from the reviewed snapshot. Stop and inspect the Registry.');
     }
     assertAmmoraV4Config(entry.config, entry.segments);
+    const reserve = qualifyConfig4Graduation(entry.config, entry.segments);
 
     const wrappedNative = deployment.contracts.tokens.wrappedNative;
     if (entry.config.quoteToken.toLowerCase() !== wrappedNative.toLowerCase()) {
@@ -131,9 +140,21 @@ button?.addEventListener('click', async () => {
     addRow('SDK Config validation', 'Passed');
     addRow('Core deployment verification', 'Passed');
     addRow('WETH runtime hash', 'Matches reviewed GIWA pin');
+    addRow('Static Graduation reserve math', 'Passed at the pinned threshold price');
+    addRow('Modelled curve base sold', formatUnits(reserve.curveBaseSoldUpperBound, config.tokenDecimals) + ' tokens (conservative upper bound)');
+    addRow('Destination liquidity requirement', formatUnits(reserve.destinationBaseRequired, config.tokenDecimals) + ' tokens + ' + formatUnits(reserve.destinationQuoteRequired, decimals) + ' ' + symbol);
+    addRow('Quote reserve after migration fee', formatUnits(reserve.quoteAfterFee, decimals) + ' ' + symbol);
+    addRow('Remaining quote surplus', formatUnits(reserve.quoteSurplus, decimals) + ' ' + symbol);
+    addRow('Remaining base inventory', formatUnits(reserve.leftoverBaseMinimum, config.tokenDecimals) + '–' + formatUnits(reserve.leftoverBaseMaximum, config.tokenDecimals) + ' tokens');
+    addRow('Leftover receiver', reserve.leftoverReceiverIsZero ? 'Zero address; post-migration withdrawal is a separate unresolved path.' : config.leftoverReceiver);
+    addRow('Live migration simulation', 'Pending: no Config #4 launch curve exists yet.');
 
-    showMessage('Read-only preflight passed for Config #4. No wallet signature or transaction was requested.');
+    window.giwaPumpConfig4Preflight = { configHash: entry.configHash, blockNumber: blockNumber.toString(), reserveStatus: reserve.status };
+    updateCreateAvailability();
+    showMessage('Read-only Config and static reserve preflight passed. Live Graduation simulation remains pending until a curve exists. No wallet signature or transaction was requested.');
   } catch (error) {
+    window.giwaPumpConfig4Preflight = null;
+    updateCreateAvailability();
     showMessage(error?.shortMessage || error?.message || 'Config #4 preflight failed.', true);
   } finally {
     button.disabled = false;

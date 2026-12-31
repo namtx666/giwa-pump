@@ -1,0 +1,163 @@
+{
+  "schemaVersion": 1,
+  "policy": "GIWA Sepolia V4 auto-route Config #4",
+  "status": "static_config_and_reserve_math_passed_with_warnings",
+  "reviewedIdentity": {
+    "chainId": 91342,
+    "registry": "0x6d043014972b87406C4757a5f2d655A24e0b0aF9",
+    "factory": "0x35353a2Dab7426EcCAe6f5FB267702a542ab68fA",
+    "configId": 4,
+    "configHash": "0xec0f91c5bf2943454abdc139170e5ea204a38fc1e102541a6a27224ec881a293",
+    "referenceBlock": 45362969,
+    "quoteAsset": "0x4200000000000000000000000000000000000006",
+    "quoteSymbol": "WETH",
+    "quoteDecimals": 18,
+    "totalSupplyRaw": "2000000000000000",
+    "tokenDecimals": 9,
+    "totalSupplyHuman": "2000000",
+    "cliffFeeBps": 125,
+    "creatorShareOfNonProtocolBps": 8000,
+    "poolCreationFeeRaw": "0",
+    "migrationQuoteThresholdRaw": "500000000000000",
+    "migrationBaseThresholdRaw": "0",
+    "migrationMode": 0,
+    "postMigrationFeeBps": 100
+  },
+  "knownFacts": [
+    "Config #4 is enabled and hash-pinned; cliffFeeBps is 125 (1.25%) and creatorShareOfNonProtocolBps is 8000 (80%).",
+    "The Builder preference is 1.5%, but Config #4's registered curve fee is 1.25%; the app requires explicit operator acceptance and does not override the Config.",
+    "The destination liquidity is statically funded at the modelled threshold price: 83,333.333333334 base tokens and 0.0001 WETH.",
+    "The 0.0004 WETH surplus and zero leftoverReceiver are warnings requiring later deployed-adapter/withdrawal-path verification, not static reserve underfunding."
+  ],
+  "requiredInvariants": {
+    "totalSupplyAtLeast": "worstCaseCurveBaseSold + grossMigrationBaseRequired + lockedBaseTotal",
+    "quoteReserveAfterFeesAtLeast": "grossMigrationQuoteRequired",
+    "baseReserveAtMigrationAtLeast": "grossMigrationBaseRequired + lockedBaseTotal"
+  },
+  "outstandingChecks": [
+    {
+      "id": "sdk-source-pinning",
+      "status": "passed_identity_exports",
+      "detail": "CI installed exactly @ammora-protocol/sdk 0.4.4 and @ammora-protocol/math 0.3.0; required V4 create, quote, swap, migration, concentrated-liquidity and deployment exports passed the SDK audit."
+    },
+    {
+      "id": "config-and-core",
+      "status": "passed_read_only",
+      "detail": "At finalized block 45371483, Config #4 hash, SDK Config validation, GIWA V4 core deployment and WETH/18 metadata/runtime checks passed."
+    },
+    {
+      "id": "curve-sell-budget",
+      "status": "static_pass",
+      "detail": "The SDK rebuilt the exact on-chain segment: capacity 500,000 base tokens and 0.001 WETH. The 0.0005 WETH threshold is 50% of quote capacity; static Q64.64 math models 333,333.333333334 base tokens sold."
+    },
+    {
+      "id": "destination-liquidity",
+      "status": "static_pass",
+      "detail": "At the modelled threshold price, destination Concentrated liquidity requires 83,333.333333334 base tokens and 0.0001 WETH. Post-fee quote reserve is 0.0005 WETH, leaving 0.0004 WETH surplus."
+    },
+    {
+      "id": "leftover-base",
+      "status": "warning_not_reserve_failure",
+      "detail": "After modelled curve sales, destination liquidity and zero lockedBaseVesting, approximately 1,583,333.333333332 base tokens remain. Config leftoverReceiver is zero; the post-migration leftover-token recovery path is not proven."
+    },
+    {
+      "id": "quote-surplus",
+      "status": "warning_not_underfunded",
+      "detail": "The destination pool is statically funded. The remaining 0.0004 WETH is not needed for that pool, but its final recipient/retention semantics have not been proven against the deployed adapter."
+    },
+    {
+      "id": "boundary-tests",
+      "status": "passed_static_math_only",
+      "detail": "SDK Q64.64 price mapping passed quote threshold -1, exact and +1 raw unit. These are not deployed-adapter boundary tests."
+    },
+    {
+      "id": "onchain-simulation",
+      "status": "not_run",
+      "detail": "No Config #4 launch curve exists yet, so a migration eth_call at a real ReadyToMigrate terminal-fill state cannot be run."
+    },
+    {
+      "id": "dependency-audit",
+      "status": "needs_review",
+      "detail": "Previous npm install reported 3 dependency advisories (2 high, 1 critical). Review npm audit details before a production deployment."
+    }
+  ],
+  "decision": "Keep live Create disabled. SDK config validation and core deployment verification are not graduation reserve qualification.",
+  "sourceReferences": [
+    "https://docs.ammora.org/guides/src-launch-readme",
+    "https://docs.ammora.org/ai/launchpad-graduation-safety.md",
+    "https://www.npmjs.com/package/@ammora-protocol/sdk",
+    "https://github.com/AmmoraLabs/ammora-examples/blob/main/LAUNCHPAD.md"
+  ],
+  "lastReadOnlyAudit": {
+    "blockNumber": 45371483,
+    "configHash": "0xec0f91c5bf2943454abdc139170e5ea204a38fc1e102541a6a27224ec881a293",
+    "sdkVersion": "0.4.4",
+    "mathVersion": "0.3.0",
+    "sdkExportAudit": "passed",
+    "configValidation": "passed",
+    "coreDeploymentVerification": "passed",
+    "quote": {
+      "symbol": "WETH",
+      "decimals": 18,
+      "thresholdRaw": "500000000000000",
+      "thresholdWeth": "0.0005",
+      "migrationQuoteFeeBps": 0,
+      "quoteAfterFeeRaw": "500000000000000",
+      "destinationQuoteRequiredRaw": "100000000000000",
+      "destinationQuoteRequiredWeth": "0.0001",
+      "quoteSurplusRaw": "400000000000000",
+      "quoteSurplusWeth": "0.0004"
+    },
+    "curve": {
+      "curveBaseCapacityRaw": "500000000000000",
+      "curveBaseCapacityTokens": "500000",
+      "curveQuoteCapacityRaw": "1000000000000000",
+      "curveQuoteCapacityWeth": "0.001",
+      "quoteThresholdFractionBps": 5000,
+      "modelledBaseSoldAtThresholdRaw": "333333333333334",
+      "modelledBaseSoldAtThresholdTokens": "333333.333333334"
+    },
+    "destination": {
+      "baseRequiredRaw": "83333333333334",
+      "baseRequiredTokens": "83333.333333334",
+      "quoteRequiredRaw": "100000000000000",
+      "quoteRequiredWeth": "0.0001",
+      "configuredLiquidity": "3689348814741910323200000000000000",
+      "rangeMinSqrtPriceX64": "18446744073709551616",
+      "rangeMaxSqrtPriceX64": "73786976294838206464",
+      "thresholdSqrtPriceX64": "27670116110564327424"
+    },
+    "supply": {
+      "totalSupplyRaw": "2000000000000000",
+      "totalSupplyTokens": "2000000",
+      "lockedBaseVestingRaw": "0",
+      "creatorPermanentLockedBps": 1000,
+      "modelledRemainingBaseRaw": "1583333333333332",
+      "modelledRemainingBaseTokens": "1583333.333333332",
+      "leftoverReceiver": "0x0000000000000000000000000000000000000000"
+    },
+    "q64BoundaryMath": {
+      "status": "passed_static_math_only",
+      "testedQuoteRaw": [
+        "499999999999999",
+        "500000000000000",
+        "500000000000001"
+      ],
+      "testedSqrtPriceX64": [
+        "27670116110564308978",
+        "27670116110564327424",
+        "27670116110564345871"
+      ],
+      "quoteAtPriceRaw": [
+        "499999999999999",
+        "500000000000000",
+        "500000000000001"
+      ]
+    },
+    "warnings": [
+      "leftoverReceiver is zero; post-migration leftover-token recovery is not proven.",
+      "0.0004 WETH remains after the configured destination liquidity; its final recipient/retention path requires deployed-adapter verification."
+    ],
+    "onchainMigrationEthCall": "not_run_no_live_launch_curve"
+  }
+}

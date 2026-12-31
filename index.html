@@ -19,7 +19,7 @@
       <span class="brand-mark">G</span><span>GIWA<span class="brand-accent">PUMP</span></span>
     </a>
     <nav class="nav">
-      <a href="#markets">Markets</a><a href="#how">How it works</a><a href="#about">About</a>
+      <a href="#markets">Markets</a><a href="#tradeAndGraduation">Trade</a><a href="#how">How it works</a><a href="#about">About</a>
     </nav>
     <div class="header-actions">
       <span class="network-pill"><i></i> GIWA SEPOLIA</span>
@@ -101,33 +101,85 @@
       <div class="integration-grid" id="config4Results" aria-live="polite"></div>
     </section>
 
+    <section class="integration-section wrap" id="createToken">
+      <div class="section-head">
+        <div><div class="eyebrow">03 / TOKEN ISSUANCE</div><h2>Create with Config <span class="gradient-text">#4.</span></h2></div>
+        <span class="demo-label">GIWA SEPOLIA · TESTNET</span>
+      </div>
+      <p class="hero-lede">Config #4 is checked against the pinned GIWA V4 deployment and static Graduation reserve math. The Builder preference is 1.5%, while Config #4 actually sets a 1.25% curve fee and an 80% creator share of non-protocol fees. These are separate on-chain terms; the app will not silently change them.</p>
+      <div class="integration-grid">
+        <label class="integration-card"><small>TOKEN NAME</small><input id="tokenName" type="text" maxlength="64" placeholder="e.g. GIWA Community" autocomplete="off"></label>
+        <label class="integration-card"><small>TOKEN SYMBOL</small><input id="tokenSymbol" type="text" maxlength="16" placeholder="e.g. GIWA" autocomplete="off"></label>
+        <label class="integration-card"><small>METADATA URI</small><input id="tokenMetadataURI" type="url" placeholder="https://… or ipfs://…" autocomplete="off"></label>
+      </div>
+      <div class="integration-card fee-policy-note">
+        <strong>Fee terms to review</strong>
+        <p>Requested preference: 1.5%. Config #4: 1.25% cliff fee, 80% creator share of non-protocol fees, and 20% remaining share to the configured partner recipient. Config #4 does not implement the requested 1.5% target.</p>
+        <ul>
+          <li><strong>1.25% — Config #4:</strong> enabled and statically reserve-qualified; the only Config enabled for creation in this app.</li>
+          <li><strong>1.00% — Config #25:</strong> registered, but not reserve-qualified for this app; not selectable here.</li>
+          <li><strong>1.00% — Config #6:</strong> disabled; do not use.</li>
+          <li><strong>1.50% — requested:</strong> no matching reviewed Config in the examples checked. A matching enabled Config must be separately reviewed before using it.</li>
+        </ul>
+        <label class="accept-terms"><input id="acceptConfig4Terms" type="checkbox"> I choose to use Config #4 exactly as registered for this GIWA Sepolia testnet launch, even though it does not implement the 1.5% preference.</label>
+      </div>
+      <div class="integration-actions">
+        <button class="primary-btn" id="createTokenButton" type="button" disabled aria-disabled="true">Create token (after preflight & acceptance)</button>
+        <p id="launchCreateMessage" role="status" aria-live="polite">Run the read-only Config #4 preflight, review its reserve results, and explicitly accept the registered fee terms. No transaction is sent before wallet confirmation.</p>
+      </div>
+      <div class="integration-grid" id="launchCreateResults" aria-live="polite"></div>
+    </section>
+
+    <section class="integration-section wrap" id="tradeAndGraduation">
+      <div class="section-head">
+        <div><div class="eyebrow">04 / TRADE & GRADUATION</div><h2>Trade the curve. <span class="gradient-text">Track graduation.</span></h2></div>
+        <span class="demo-label">QUOTE & SIMULATE BEFORE SIGNING</span>
+      </div>
+      <p class="hero-lede">Paste a token or curve address created by the pinned GIWA V4 LaunchFactory. The app authenticates the curve, quotes buys and sells, simulates the call, and shows estimated network fees before any wallet confirmation.</p>
+      <div class="integration-grid">
+        <label class="integration-card"><small>TOKEN OR CURVE ADDRESS</small><input id="curveAddress" type="text" placeholder="0x…" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div class="integration-actions">
+        <button class="outline-btn" id="loadCurveButton" type="button">Load curve / token ↻</button>
+        <p id="curveMessage" role="status" aria-live="polite">No curve loaded. Read-only until a quote is requested.</p>
+      </div>
+      <div class="integration-grid" id="curveDetails" aria-live="polite"></div>
+      <div class="integration-grid">
+        <label class="integration-card"><small>WRAP ETH TO WETH (QUOTE ASSET)</small><input id="wrapEthAmount" type="text" inputmode="decimal" placeholder="0.0" autocomplete="off"></label>
+      </div>
+      <div class="integration-actions">
+        <button class="outline-btn" id="wrapEthButton" type="button" disabled>Preview & wrap ETH → WETH</button>
+        <p>Wrap is a separate transaction. The app estimates gas and asks for confirmation before opening your wallet.</p>
+      </div>
+      <div class="integration-grid">
+        <label class="integration-card"><small>TRADE DIRECTION</small><select id="tradeDirection"><option value="buy">Buy token with quote asset</option><option value="sell">Sell token for quote asset</option></select></label>
+        <label class="integration-card"><small>AMOUNT IN</small><input id="tradeAmount" type="text" inputmode="decimal" placeholder="0.0" autocomplete="off"></label>
+      </div>
+      <div class="integration-actions">
+        <button class="outline-btn" id="quoteTradeButton" type="button" disabled>Quote & simulate</button>
+        <button class="outline-btn" id="approveTradeButton" type="button" disabled>Approve exact amount</button>
+        <button class="primary-btn" id="confirmTradeButton" type="button" disabled>Confirm swap</button>
+      </div>
+      <div class="integration-card" id="tradePlanView" aria-live="polite"></div>
+      <div class="section-head">
+        <div><div class="eyebrow">GRADUATION STATUS</div><h3>Curve progress & destination pool</h3></div>
+        <button class="outline-btn" id="refreshGraduationButton" type="button" disabled>Refresh status ↻</button>
+      </div>
+      <div class="integration-card preformatted" id="graduationView" aria-live="polite">Load a curve to read its graduation status.</div>
+      <div class="integration-actions">
+        <button class="outline-btn" id="graduateButton" type="button" disabled>Preview & confirm migration</button>
+        <p>Migration is a separate transaction and is available only when the authenticated curve reports ReadyToMigrate. Final-fill trades are not sent through the ordinary swap button.</p>
+      </div>
+    </section>
+
     <section class="section wrap" id="markets">
       <div class="section-head">
-        <div><div class="eyebrow">01 / DISCOVER</div><h2>Explore the <span class="gradient-text">ideas.</span></h2></div>
-        <span class="demo-label">ILLUSTRATIVE DEMO DATA</span>
+        <div><div class="eyebrow">01 / DISCOVER</div><h2>Explore live <span class="gradient-text">GIWA launches.</span></h2></div>
+        <button class="outline-btn" id="refreshLaunchesButton" type="button">Refresh launches ↻</button>
       </div>
-      <div class="market-toolbar">
-        <div class="tabs"><button class="tab active" data-filter="all">All ideas</button><button class="tab" data-filter="meme">Community</button><button class="tab" data-filter="utility">Utility</button></div>
-        <span class="sort-note">Preview cards · Not live markets</span>
-      </div>
-      <div class="market-grid" id="launchFeed"><p>Loading live Ammora launches…</p></div><div class="market-grid" id="marketGrid">
-        <article class="market-card" data-kind="meme">
-          <div class="coin-top"><div class="coin-icon violet">✳</div><span class="tag">COMMUNITY</span><span class="card-arrow">↗</span></div>
-          <h3>MoonMochi</h3><p class="ticker">$MOCHI <span>· Example token</span></p>
-          <div class="card-bottom"><div><small>CONCEPT</small><b>Community meme</b></div><div class="fake-chart chart-one">╱╲_╱╱╲_╱</div></div>
-        </article>
-        <article class="market-card" data-kind="utility">
-          <div class="coin-top"><div class="coin-icon cyan">⌘</div><span class="tag">UTILITY</span><span class="card-arrow">↗</span></div>
-          <h3>NodeGarden</h3><p class="ticker">$NODE <span>· Example token</span></p>
-          <div class="card-bottom"><div><small>CONCEPT</small><b>Community tooling</b></div><div class="fake-chart chart-two">╱_╱╲_╱╱</div></div>
-        </article>
-        <article class="market-card" data-kind="meme">
-          <div class="coin-top"><div class="coin-icon orange">☼</div><span class="tag">COMMUNITY</span><span class="card-arrow">↗</span></div>
-          <h3>GiwaGecko</h3><p class="ticker">$GECKO <span>· Example token</span></p>
-          <div class="card-bottom"><div><small>CONCEPT</small><b>GIWA mascot idea</b></div><div class="fake-chart chart-three">╱╲╱_╱╲_</div></div>
-        </article>
-      </div>
-      <p class="disclaimer">These names, symbols and visuals are fictional examples for the interface preview. No tokens are deployed and no prices, volume or returns are represented.</p>
+      <p id="launchStatus" role="status" aria-live="polite">Loading LaunchCreated events from GIWA Explorer…</p>
+      <div class="market-grid" id="launchFeed"></div>
+      <p class="disclaimer">Launches are read from the pinned GIWA V4 factory and curve state at a finalized block. Token names and symbols are untrusted metadata; verify addresses and review every transaction yourself.</p>
     </section>
 
     <section class="launch-panel wrap" id="launch">
