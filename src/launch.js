@@ -163,6 +163,7 @@ button?.addEventListener('click', async () => {
       tokenDecimals,
     }, CONFIG_ID, entry.config.poolCreationFee);
 
+    const txValue = transaction.value ?? 0n;
     const [balance, latestNonce, pendingNonce] = await Promise.all([
       client.getBalance({ address: account, blockNumber }),
       client.getTransactionCount({ address: account, blockTag: 'latest' }),
@@ -180,7 +181,6 @@ button?.addEventListener('click', async () => {
       blockNumber,
     });
 
-    const txValue = transaction.value ?? 0n;
     const feeEth = formatUnits(txValue, 18);
     const confirmed = window.confirm(
       `Create token on GIWA Sepolia?\n\nName: ${name}\nSymbol: ${symbol}\nConfig: #4\nDecimals: ${tokenDecimals}\nPool creation fee: ${feeEth} ETH\n\nThe wallet will ask you to review and sign one transaction. No first buy is included.`
