@@ -106,6 +106,24 @@ if (rebuiltCurve.length !== 1
   fail('Rebuilt curve from residual sale allocation does not exactly match the on-chain segment.');
 }
 
+const boundaryMath = [-1n, 0n, 1n].map((delta) => {
+  const candidateThreshold = config.migrationQuoteThreshold + delta;
+  const candidateCurve = buildSingleSegmentCurve(config.startSqrtPrice, saleAllocation, candidateThreshold);
+  if (candidateCurve.length !== 1 || candidateCurve[0].liquidity <= 0n) {
+    fail(`SDK curve math failed for threshold delta ${delta.toString()} raw units.`);
+  }
+  return {
+    thresholdDeltaRaw: delta.toString(),
+    thresholdRaw: candidateThreshold.toString(),
+    upperSqrtPriceX64: candidateCurve[0].upperSqrtPrice.toString(),
+    liquidity: candidateCurve[0].liquidity.toString(),
+  };
+});
+if (BigInt(boundaryMath[0].upperSqrtPriceX64) > BigInt(boundaryMath[1].upperSqrtPriceX64)
+  || BigInt(boundaryMath[1].upperSqrtPriceX64) > BigInt(boundaryMath[2].upperSqrtPriceX64)) {
+  fail('SDK curve boundary math is not monotonic at threshold -1 / exact / +1 raw units.');
+}
+
 const [quoteSymbol, quoteDecimals] = await Promise.all([
   client.readContract({ address: weth, abi: [{ type: 'function', name: 'symbol', stateMutability: 'view', inputs: [], outputs: [{ type: 'string' }] }], functionName: 'symbol', blockNumber }),
   client.readContract({ address: weth, abi: [{ type: 'function', name: 'decimals', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint8' }] }], functionName: 'decimals', blockNumber }),
@@ -145,6 +163,7 @@ const report = {
     liquidity: segment.liquidity.toString(),
     rebuiltExactly: true,
   },
+  sdkBoundaryMathOnly: { tested: true, cases: boundaryMath },
   destination: {
     sqrtMinPriceX64: config.postMigrationSqrtMinPrice.toString(),
     sqrtMaxPriceX64: config.postMigrationSqrtMaxPrice.toString(),
@@ -154,6 +173,7 @@ const report = {
   limits: [
     'This is a read-only, block-pinned Config and static reserve calculation.',
     'It does not simulate migration against a live launch curve: Config #4 has no token/curve launch receipt yet.',
+    'Adjacent threshold probes exercise SDK curve math only; they are not deployed-adapter boundary tests.',
     'It does not certify the deployed Graduation adapter at a real terminal-fill state.',
   ],
 };
