@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "GIWA Sepolia V4 auto-route Config #4",
-  "status": "static_config_and_reserve_math_passed_with_warnings",
+  "status": "static_config_and_reserve_math_passed_creation_blocked",
   "reviewedIdentity": {
     "chainId": 91342,
     "registry": "0x6d043014972b87406C4757a5f2d655A24e0b0aF9",
@@ -27,7 +27,9 @@
     "Config #4 is enabled and hash-pinned; cliffFeeBps is 125 (1.25%) and creatorShareOfNonProtocolBps is 8000 (80%).",
     "The Builder preference is 1.5%, but Config #4's registered curve fee is 1.25%; the app requires explicit operator acceptance and does not override the Config.",
     "The destination liquidity is statically funded at the modelled threshold price: 83,333.333333334 base tokens and 0.0001 WETH.",
-    "The 0.0004 WETH surplus and zero leftoverReceiver are warnings requiring later deployed-adapter/withdrawal-path verification, not static reserve underfunding."
+    "The 0.0004 WETH surplus and zero leftoverReceiver are warnings requiring later deployed-adapter/withdrawal-path verification, not static reserve underfunding.",
+    "Ammora official examples document planClaimSurplus(account) and planWithdrawLeftover(account) as unsigned-by-default Creator/Partner recovery paths; they require role/state/positive-balance prerequisites.",
+    "The app now blocks Config #4 creation in both preflight and the launch transaction handler because leftoverReceiver is zero."
   ],
   "requiredInvariants": {
     "totalSupplyAtLeast": "worstCaseCurveBaseSold + grossMigrationBaseRequired + lockedBaseTotal",
@@ -79,14 +81,26 @@
       "id": "dependency-audit",
       "status": "needs_review",
       "detail": "Previous npm install reported 3 dependency advisories (2 high, 1 critical). Review npm audit details before a production deployment."
+    },
+    {
+      "id": "creation-eligibility",
+      "status": "blocked_fail_closed",
+      "detail": "UI preflight and launch handler both require createAllowed=true. Config #4 has zero leftoverReceiver, so preflight returns createAllowed=false and creation cannot proceed. This prevents creating an immutable curve before leftover-token recovery is established."
+    },
+    {
+      "id": "recovery-methods",
+      "status": "documented_sdk_preview_only",
+      "detail": "Ammora official examples expose SDK-authenticated planClaimSurplus(account) and planWithdrawLeftover(account) for Creator/Partner recovery. Withdraw-leftover preview reads the configured leftoverReceiver and simulates the positive amount, but payoutVerified remains false until a successful receipt and recipient balance increase are reconciled. These checks require a real curve."
     }
   ],
-  "decision": "Keep live Create disabled. SDK config validation and core deployment verification are not graduation reserve qualification.",
+  "decision": "Keep Config #4 token creation disabled. Although the destination pool is statically funded, leftoverReceiver is zero while a material base-token remainder is modelled; create a separate reviewed Config with a valid leftover receiver before issuing a token.",
   "sourceReferences": [
     "https://docs.ammora.org/guides/src-launch-readme",
     "https://docs.ammora.org/ai/launchpad-graduation-safety.md",
     "https://www.npmjs.com/package/@ammora-protocol/sdk",
-    "https://github.com/AmmoraLabs/ammora-examples/blob/main/LAUNCHPAD.md"
+    "https://github.com/AmmoraLabs/ammora-examples/blob/main/LAUNCHPAD.md",
+    "https://docs.ammora.org/guides/launchpad",
+    "https://github.com/AmmoraLabs/ammora-examples/blob/main/src/launch/withdraw-leftover.ts"
   ],
   "lastReadOnlyAudit": {
     "blockNumber": 45371483,
@@ -159,5 +173,10 @@
       "0.0004 WETH remains after the configured destination liquidity; its final recipient/retention path requires deployed-adapter verification."
     ],
     "onchainMigrationEthCall": "not_run_no_live_launch_curve"
+  },
+  "lastReview": {
+    "userSuppliedValidationBlock": 45372687,
+    "userSuppliedConfigHash": "0xec0f91c5bf2943454abdc139170e5ea204a38fc1e102541a6a27224ec881a293",
+    "note": "User-provided read-only validation summary; not independently queried by this repository audit."
   }
 }
