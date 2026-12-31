@@ -10,7 +10,8 @@ import {
 } from 'viem';
 
 const CHAIN_ID = 91342, RPC = 'https://sepolia-rpc.giwa.io';
-const launch = giwaSepoliaAutoRouteDeployment.contracts.launch;
+const deployment = giwaSepoliaAutoRouteDeployment;
+const launch = deployment.contracts.launch;
 const chain = defineChain({
   id: CHAIN_ID, name: 'GIWA Sepolia',
   nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
