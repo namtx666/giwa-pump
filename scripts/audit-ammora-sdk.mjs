@@ -29,4 +29,5 @@ if (!sdk.giwaSepoliaAutoRoute || !sdk.giwaSepoliaAutoRouteDeployment) {
   throw new Error('SDK 0.4.4 is missing the GIWA Sepolia auto-route deployment catalog.');
 }
 console.log('Ammora SDK audit passed: exact version 0.4.4 and required launch, curve-budget, concentrated-liquidity and deployment exports are present.');
+console.log('Concentrated math exports:', Object.keys(sdk).filter(name => /concentrated|liquidity.*amount|amount.*liquidity/i.test(name)).sort().join(', '));
 console.log('This check validates package identity and exports only; it does not qualify Graduation reserve math.');
