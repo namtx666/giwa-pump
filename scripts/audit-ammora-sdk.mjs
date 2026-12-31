@@ -8,6 +8,7 @@ if (packageJson.version !== '0.4.4') {
 
 const sdk = await import('@ammora-protocol/sdk');
 const requiredFunctions = [
+  'getAmmoraV4NextConfigId',
   'assertAmmoraV4Config',
   'buildSingleSegmentCurve',
   'concentratedAmountsForLiquidity',
@@ -22,6 +23,28 @@ for (const name of requiredFunctions) {
   if (typeof sdk[name] !== 'function') {
     throw new Error(`SDK 0.4.4 is missing required function export: ${name}`);
   }
+}
+if (typeof sdk.AmmoraV4LaunchCurveClient !== 'function') {
+  throw new Error('SDK 0.4.4 is missing AmmoraV4LaunchCurveClient.');
+}
+for (const method of ['getStateAtBlock', 'inspectExactInputAtBlock', 'getMigrationProgressAtBlock', 'planMigrateAtBlock']) {
+  if (typeof sdk.AmmoraV4LaunchCurveClient.prototype?.[method] !== 'function') {
+    throw new Error(`SDK 0.4.4 is missing curve client method: ${method}`);
+  }
+}
+if (!Array.isArray(sdk.ammoraLaunchFactoryV4Abi) || !Array.isArray(sdk.ammoraLaunchPoolV4Abi)) {
+  throw new Error('SDK 0.4.4 is missing the GIWA V4 factory or curve ABI.');
+}
+const factoryFunctions = new Set(sdk.ammoraLaunchFactoryV4Abi.filter(item => item.type === 'function').map(item => item.name));
+const curveFunctions = new Set(sdk.ammoraLaunchPoolV4Abi.filter(item => item.type === 'function').map(item => item.name));
+for (const name of ['tokenForCurve', 'curveForToken']) {
+  if (!factoryFunctions.has(name)) throw new Error(`SDK factory ABI is missing ${name}`);
+}
+for (const name of ['swapExactInput', 'migrate']) {
+  if (!curveFunctions.has(name)) throw new Error(`SDK curve ABI is missing ${name}`);
+}
+if (typeof sdk.AMMORA_FEE_POLICY_VERSION !== 'string') {
+  throw new Error('SDK 0.4.4 is missing AMMORA_FEE_POLICY_VERSION.');
 }
 if (!sdk.AmmoraV4MigrationMode || typeof sdk.AmmoraV4MigrationMode.Concentrated !== 'number') {
   throw new Error('SDK 0.4.4 is missing the V4 Concentrated migration mode enum.');
