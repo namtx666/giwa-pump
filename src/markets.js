@@ -35,6 +35,7 @@ const curveInput = $('curveAddress'), loadBtn = $('loadCurveButton'), msg = $('c
 const details = $('curveDetails'), direction = $('tradeDirection'), amountInput = $('tradeAmount');
 const quoteBtn = $('quoteTradeButton'), approveBtn = $('approveTradeButton'), sendBtn = $('confirmTradeButton');
 const planView = $('tradePlanView'), refreshBtn = $('refreshGraduationButton');
+const wrapAmountInput = $('wrapEthAmount'), wrapBtn = $('wrapEthButton');
 const graduateBtn = $('graduateButton'), gradView = $('graduationView');
 let curve = null, base = null, quote = null, state = null, pending = null, pendingTxHash = null;
 
@@ -98,11 +99,48 @@ async function loadCurve() {
       'Snapshot block: ' + b.number,
     ].join('\n');
     quoteBtn.disabled = state.status !== 1; graduateBtn.disabled = state.status !== 2;
+    wrapBtn.disabled = quote.address.toLowerCase() !== deployment.contracts.tokens.wrappedNative.toLowerCase();
     say('Curve đã xác thực tại block ' + b.number + '.');
     await refreshGraduation();
   } catch (e) { curve = null; state = null; base = null; quote = null; say(e.shortMessage || e.message || 'Không đọc được curve.', true); }
   finally { loadBtn.disabled = false; }
 }
+async function wrapEth() {
+  if (pendingTxHash) { say('A previous transaction is unresolved: ' + pendingTxHash, true); return; }
+  if (!quote || quote.address.toLowerCase() !== deployment.contracts.tokens.wrappedNative.toLowerCase()) {
+    say('This curve does not use the pinned wrapped-native quote asset.', true); return;
+  }
+  wrapBtn.disabled = true;
+  try {
+    const w = await getWallet();
+    const amount = parseUnits(wrapAmountInput.value.trim(), 18);
+    if (amount <= 0n) throw new Error('Nhập lượng ETH muốn wrap lớn hơn 0.');
+    const wethAbi = [{ type: 'function', name: 'deposit', stateMutability: 'payable', inputs: [], outputs: [] }];
+    const data = encodeFunctionData({ abi: wethAbi, functionName: 'deposit', args: [] });
+    const tx = { to: quote.address, data, value: amount };
+    await client.call({ account: w.account, ...tx });
+    const [gas, gasPrice, nativeBalance] = await Promise.all([
+      client.estimateGas({ account: w.account, ...tx }),
+      client.getGasPrice(),
+      client.getBalance({ address: w.account }),
+    ]);
+    const networkFee = gas * gasPrice;
+    if (nativeBalance < amount + networkFee) throw new Error('Không đủ ETH cho lượng wrap và phí mạng dự kiến.');
+    if (!window.confirm('Wrap ' + formatUnits(amount, 18) + ' ETH thành ' + quote.symbol +
+      '?\nEstimated gas: ' + gas + '\nEstimated network fee: ' + formatUnits(networkFee, 18) + ' ETH.')) return;
+    const wc = createWalletClient({ account: w.account, chain, transport: custom(w.p) });
+    const hash = await wc.sendTransaction({ account: w.account, chain, ...tx });
+    pendingTxHash = hash;
+    say('Wrap submitted: ' + hash + '. Không gửi lại khi chưa xác nhận.');
+    const receipt = await client.waitForTransactionReceipt({ hash, retryCount: 0, timeout: 600000 });
+    if (receipt.status !== 'success') { pendingTxHash = null; throw new Error('WETH wrap reverted: ' + hash); }
+    pendingTxHash = null;
+    const wethBalance = await client.readContract({ address: quote.address, abi: erc20Abi, functionName: 'balanceOf', args: [w.account] });
+    say('Wrap confirmed. WETH balance: ' + formatUnits(wethBalance, quote.decimals) + ' ' + quote.symbol + '. Quote your buy again.');
+  } catch (e) { say(e.shortMessage || e.message || 'Wrap failed.', true); }
+  finally { wrapBtn.disabled = pendingTxHash !== null || !quote || quote.address.toLowerCase() !== deployment.contracts.tokens.wrappedNative.toLowerCase(); }
+}
+
 async function planTrade(account) {
   if (!curve || !state || !base || !quote) throw new Error('Hãy tải token/curve trước.');
   if (state.status !== 1) throw new Error('Curve không ở trạng thái Active.');
@@ -381,6 +419,7 @@ async function discoverLaunches() {
 }
 
 refreshLaunchesButton?.addEventListener('click', discoverLaunches);
+wrapBtn?.addEventListener('click', wrapEth);
 loadBtn?.addEventListener('click', loadCurve);
 quoteBtn?.addEventListener('click', quoteTrade);
 approveBtn?.addEventListener('click', approveTrade);
