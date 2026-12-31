@@ -1,4 +1,5 @@
 import '../app.js';
+import './configs.js';
 
 // Keep wallet connection independent from third-party SDK loading.
 // A failed SDK import must never prevent the Connect Wallet handler from being registered.
