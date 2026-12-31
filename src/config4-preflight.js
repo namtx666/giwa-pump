@@ -101,7 +101,7 @@ button?.addEventListener('click', async () => {
     }, blockNumber);
 
     const configIdText = configIdInput?.value.trim() || DEFAULT_CONFIG_ID.toString();
-    if (!/^\\d+$/.test(configIdText) || BigInt(configIdText) <= 0n) throw new Error('Enter a positive Config ID.');
+    if (!/^\d+$/.test(configIdText) || BigInt(configIdText) <= 0n) throw new Error('Enter a positive Config ID.');
     const configId = BigInt(configIdText);
     const entry = await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, configId, blockNumber);
     if (!entry.enabled) throw new Error(`Config #${configId} is disabled.`);
