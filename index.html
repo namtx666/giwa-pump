@@ -19,7 +19,7 @@
       <span class="brand-mark">G</span><span>GIWA<span class="brand-accent">PUMP</span></span>
     </a>
     <nav class="nav">
-      <a href="#markets">Markets</a><a href="#how">How it works</a><a href="#about">About</a>
+      <a href="#markets">Markets</a><a href="#tradeAndGraduation">Trade</a><a href="#how">How it works</a><a href="#about">About</a>
     </nav>
     <div class="header-actions">
       <span class="network-pill"><i></i> GIWA SEPOLIA</span>
@@ -117,6 +117,41 @@
         <p id="launchCreateMessage" role="status" aria-live="polite">Blocked: SDK 0.4.4 source/API and Config #4 Graduation reserve calculations still require verification. No wallet signature or transaction will be requested.</p>
       </div>
       <div class="integration-grid" id="launchCreateResults" aria-live="polite"></div>
+    </section>
+
+    <section class="integration-section wrap" id="tradeAndGraduation">
+      <div class="section-head">
+        <div><div class="eyebrow">04 / TRADE & GRADUATION</div><h2>Trade the curve. <span class="gradient-text">Track graduation.</span></h2></div>
+        <span class="demo-label">QUOTE & SIMULATE BEFORE SIGNING</span>
+      </div>
+      <p class="hero-lede">Paste a token or curve address created by the pinned GIWA V4 LaunchFactory. The app authenticates the curve, quotes buys and sells, simulates the call, and shows estimated network fees before any wallet confirmation.</p>
+      <div class="integration-grid">
+        <label class="integration-card"><small>TOKEN OR CURVE ADDRESS</small><input id="curveAddress" type="text" placeholder="0x…" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div class="integration-actions">
+        <button class="outline-btn" id="loadCurveButton" type="button">Load curve / token ↻</button>
+        <p id="curveMessage" role="status" aria-live="polite">No curve loaded. Read-only until a quote is requested.</p>
+      </div>
+      <div class="integration-grid" id="curveDetails" aria-live="polite"></div>
+      <div class="integration-grid">
+        <label class="integration-card"><small>TRADE DIRECTION</small><select id="tradeDirection"><option value="buy">Buy token with quote asset</option><option value="sell">Sell token for quote asset</option></select></label>
+        <label class="integration-card"><small>AMOUNT IN</small><input id="tradeAmount" type="text" inputmode="decimal" placeholder="0.0" autocomplete="off"></label>
+      </div>
+      <div class="integration-actions">
+        <button class="outline-btn" id="quoteTradeButton" type="button" disabled>Quote & simulate</button>
+        <button class="outline-btn" id="approveTradeButton" type="button" disabled>Approve exact amount</button>
+        <button class="primary-btn" id="confirmTradeButton" type="button" disabled>Confirm swap</button>
+      </div>
+      <div class="integration-card" id="tradePlanView" aria-live="polite"></div>
+      <div class="section-head">
+        <div><div class="eyebrow">GRADUATION STATUS</div><h3>Curve progress & destination pool</h3></div>
+        <button class="outline-btn" id="refreshGraduationButton" type="button" disabled>Refresh status ↻</button>
+      </div>
+      <div class="integration-card preformatted" id="graduationView" aria-live="polite">Load a curve to read its graduation status.</div>
+      <div class="integration-actions">
+        <button class="outline-btn" id="graduateButton" type="button" disabled>Preview & confirm migration</button>
+        <p>Migration is a separate transaction and is available only when the authenticated curve reports ReadyToMigrate. Final-fill trades are not sent through the ordinary swap button.</p>
+      </div>
     </section>
 
     <section class="section wrap" id="markets">
