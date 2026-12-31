@@ -39,7 +39,7 @@ const curveClientProbe = new sdk.AmmoraV4LaunchCurveClient(probeClient, probeAdd
 });
 const instanceMethods = Object.keys(curveClientProbe).filter(name => typeof curveClientProbe[name] === 'function').sort();
 console.log('AmmoraV4LaunchCurveClient instance methods:', instanceMethods.join(', '));
-for (const method of ['getStateAtBlock', 'inspectExactInputAtBlock', 'getMigrationProgressAtBlock', 'planMigrateAtBlock']) {
+for (const method of ['getStateAtBlock', 'quoteExactInputAtBlock', 'planSwapExactInput', 'getMigrationProgressAtBlock', 'planMigrateAtBlock']) {
   if (typeof curveClientProbe[method] !== 'function') {
     throw new Error(`SDK 0.4.4 is missing curve client method: ${method}`);
   }
