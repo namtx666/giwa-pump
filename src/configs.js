@@ -1,7 +1,28 @@
-import { createPublicClient, defineChain, http } from 'viem';
+import { createPublicClient, custom, defineChain, http } from 'viem';
 
 const CHAIN_ID = 91342;
 const RPC_URL = 'https://sepolia-rpc.giwa.io';
+const MAX_CONFIGS_PER_LOAD = 16;
+
+// Serialize SDK eth_call requests to avoid overloading the public RPC.
+function pacedHttp(url, intervalMs = 600) {
+  let tail = Promise.resolve();
+  let nextStart = 0;
+  return (parameters) => {
+    const base = http(url, { retryCount: 0 })(parameters);
+    return custom({
+      request: (args) => {
+        const result = tail.then(async () => {
+          await new Promise(resolve => setTimeout(resolve, Math.max(0, nextStart - Date.now())));
+          try { return await base.request(args); }
+          finally { nextStart = Date.now() + intervalMs; }
+        });
+        tail = result.catch(() => undefined);
+        return result;
+      }
+    }, { retryCount: 0 })(parameters);
+  };
+}
 const button = document.getElementById('loadConfigsButton');
 const message = document.getElementById('configsMessage');
 const results = document.getElementById('configsResults');
@@ -79,24 +100,22 @@ button?.addEventListener('click', async () => {
     }
 
     const registry = deployment.contracts.launch.configRegistry;
-    const client = createPublicClient({ chain, transport: http(RPC_URL) });
+    const client = createPublicClient({ chain, transport: pacedHttp(RPC_URL) });
     const blockNumber = await client.getBlockNumber();
     const nextId = await getAmmoraV4NextConfigId(client, registry, blockNumber);
     const count = Number(nextId > 1n ? nextId - 1n : 0n);
 
-    if (count > 200) {
-      throw new Error(`Unexpected Config count (${count}); stopping to protect the browser.`);
-    }
+    const loadCount = Math.min(count, MAX_CONFIGS_PER_LOAD);
 
-    showMessage(`Registry read at block ${blockNumber.toString()}; loading full details for ${count} Config(s)…`);
-    for (let id = 1; id <= count; id += 1) {
+    showMessage(`Registry reports ${count} Config(s). Loading the first ${loadCount} at block ${blockNumber.toString()}…`);
+    for (let id = 1; id <= loadCount; id += 1) {
       const entry = await getAmmoraV4ConfigAtBlock(client, registry, BigInt(id), blockNumber);
       addConfigCard(entry, blockNumber);
-      if (id < count) await new Promise(resolve => setTimeout(resolve, 250));
+      if (id < loadCount) await new Promise(resolve => setTimeout(resolve, 1000));
     }
 
     showMessage(count
-      ? `Read all returned fields for ${count} Config(s) at block ${blockNumber.toString()}. Read-only; no wallet signature or transaction.`
+      ? `Read all returned fields for Configs 1–${loadCount} of ${count} registered at block ${blockNumber.toString()}. Read-only; no wallet signature or transaction.`
       : 'The Registry returned no Configs. No transaction was sent.');
   } catch (error) {
     showMessage(error?.shortMessage || error?.message || 'Could not read the Config Registry.', true);
