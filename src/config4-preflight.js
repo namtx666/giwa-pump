@@ -19,7 +19,7 @@ import {
 
 const CHAIN_ID = 91342;
 const RPC_URL = 'https://sepolia-rpc.giwa.io';
-const CONFIG_ID = 4n;
+const DEFAULT_CONFIG_ID = 4n;
 const EXPECTED_CONFIG_HASH = '0xec0f91c5bf2943454abdc139170e5ea204a38fc1e102541a6a27224ec881a293';
 const EXPECTED_WETH_RUNTIME_HASH = '0xa62eedb6ad76577d404f9030968b640d14e72bdcd6428707d0d2f0f18546c294';
 
@@ -46,6 +46,7 @@ const button = document.getElementById('verifyConfig4Button');
 const message = document.getElementById('config4Message');
 const results = document.getElementById('config4Results');
 const createButton = document.getElementById('createTokenButton');
+const configIdInput = document.getElementById('launchConfigId');
 const acceptConfig4Terms = document.getElementById('acceptConfig4Terms');
 window.giwaPumpConfig4Preflight = null;
 function updateCreateAvailability() {
@@ -72,7 +73,7 @@ function addRow(label, value) {
 button?.addEventListener('click', async () => {
   button.disabled = true;
   results.replaceChildren();
-  showMessage('Verifying Config #4 and the GIWA deployment at a confirmed block…');
+  showMessage('Verifying the selected Config and GIWA deployment at a confirmed block…');
   try {
     const deployment = giwaSepoliaAutoRouteDeployment;
     if (deployment.chain.id !== CHAIN_ID || deployment.contracts.launch.protocolVersion !== 4) {
@@ -99,9 +100,12 @@ button?.addEventListener('click', async () => {
       feePolicy: launch.feePolicy,
     }, blockNumber);
 
-    const entry = await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, CONFIG_ID, blockNumber);
-    if (!entry.enabled) throw new Error('Config #4 is disabled.');
-    if (entry.configHash?.toLowerCase() !== EXPECTED_CONFIG_HASH) {
+    const configIdText = configIdInput?.value.trim() || DEFAULT_CONFIG_ID.toString();
+    if (!/^\\d+$/.test(configIdText) || BigInt(configIdText) <= 0n) throw new Error('Enter a positive Config ID.');
+    const configId = BigInt(configIdText);
+    const entry = await getAmmoraV4ConfigAtBlock(client, launch.configRegistry, configId, blockNumber);
+    if (!entry.enabled) throw new Error(`Config #${configId} is disabled.`);
+    if (configId === DEFAULT_CONFIG_ID && entry.configHash?.toLowerCase() !== EXPECTED_CONFIG_HASH) {
       throw new Error('Config #4 hash differs from the reviewed snapshot. Stop and inspect the Registry.');
     }
     assertAmmoraV4Config(entry.config, entry.segments);
@@ -109,7 +113,7 @@ button?.addEventListener('click', async () => {
 
     const wrappedNative = deployment.contracts.tokens.wrappedNative;
     if (entry.config.quoteToken.toLowerCase() !== wrappedNative.toLowerCase()) {
-      throw new Error('Config #4 quote token does not match the SDK deployment wrapped-native token.');
+      throw new Error(`Config #${configId} quote token does not match the SDK deployment wrapped-native token.`);
     }
     const wethCode = await client.getCode({ address: wrappedNative, blockNumber });
     if (!wethCode || wethCode === '0x') throw new Error('No WETH bytecode at the SDK wrapped-native address.');
@@ -128,7 +132,7 @@ button?.addEventListener('click', async () => {
 
     const config = entry.config;
     addRow('SDK / deployment', `GIWA Sepolia · V4 · block ${blockNumber.toString()}`);
-    addRow('Config', `#4 · Enabled · hash ${entry.configHash.slice(0, 10)}…`);
+    addRow('Config', `#${configId} · Enabled · hash ${entry.configHash.slice(0, 10)}…`);
     addRow('Config owner', entry.identity.owner);
     addRow('Fee claimer', entry.identity.feeClaimer);
     addRow('Quote asset', `${symbol} · ${decimals} decimals · runtime verified`);
@@ -147,21 +151,22 @@ button?.addEventListener('click', async () => {
     addRow('Remaining quote surplus', formatUnits(reserve.quoteSurplus, decimals) + ' ' + symbol);
     addRow('Remaining base inventory', formatUnits(reserve.leftoverBaseMinimum, config.tokenDecimals) + '–' + formatUnits(reserve.leftoverBaseMaximum, config.tokenDecimals) + ' tokens');
     addRow('Leftover receiver', reserve.leftoverReceiverIsZero ? 'Zero address; post-migration withdrawal is a separate unresolved path.' : config.leftoverReceiver);
-    addRow('Live migration simulation', 'Pending: no Config #4 launch curve exists yet.');
+    addRow('Live migration simulation', 'Pending: no launch curve for this Config has reached ReadyToMigrate yet.');
 
     const createAllowed = reserve.leftoverReceiverIsZero !== true;
     window.giwaPumpConfig4Preflight = {
+      configId: configId.toString(),
       configHash: entry.configHash,
       blockNumber: blockNumber.toString(),
       reserveStatus: reserve.status,
       createAllowed,
-      createBlockedReason: createAllowed ? null : 'Config #4 has a zero leftoverReceiver while a material base-token remainder is modelled; do not create an immutable launch until the recovery recipient is fixed in a separately reviewed Config.',
+      createBlockedReason: createAllowed ? null : `Config #${configId} has a zero leftoverReceiver while a material base-token remainder is modelled; do not create an immutable launch until the recovery recipient is fixed in a separately reviewed Config.`,
     };
     updateCreateAvailability();
     if (!createAllowed) {
-      showMessage('Static pool reserves pass, but token creation is BLOCKED: Config #4 leftoverReceiver is the zero address and post-migration token recovery is not proven. Use a separately reviewed Config with a valid leftover receiver. No transaction was sent.');
+      showMessage(`Static pool reserves pass, but token creation is BLOCKED: Config #${configId} leftoverReceiver is the zero address and post-migration token recovery is not proven. Use a separately reviewed Config with a valid leftover receiver. No transaction was sent.`);
     } else {
-      showMessage('Read-only Config and static reserve preflight passed. Live Graduation simulation remains pending until a curve exists. No wallet signature or transaction was requested.');
+      showMessage(`Read-only Config #${configId} and static reserve preflight passed. Live Graduation simulation remains pending until a curve exists. No wallet signature or transaction was requested.`);
     }
   } catch (error) {
     window.giwaPumpConfig4Preflight = null;
