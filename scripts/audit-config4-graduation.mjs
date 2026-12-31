@@ -82,11 +82,6 @@ const range = {
   sqrtMinPriceX64: segment.lowerSqrtPrice,
   sqrtMaxPriceX64: segment.upperSqrtPrice * 2n,
 };
-const range = {
-  sqrtPriceX64: segment.upperSqrtPrice,
-  sqrtMinPriceX64: segment.lowerSqrtPrice,
-  sqrtMaxPriceX64: segment.upperSqrtPrice * 2n,
-};
 const destination = concentratedAmountsForLiquidity(range, config.postMigrationLiquidity, true);
 const quoteSurplus = quoteAfterFee - destination.quoteAmount;
 if (quoteSurplus < 0n) fail('Post-fee quote reserve is below the configured destination pool quote requirement.');
