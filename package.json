@@ -7,7 +7,8 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
-    "audit:sdk": "node scripts/audit-ammora-sdk.mjs"
+    "audit:sdk": "node scripts/audit-ammora-sdk.mjs",
+    "audit:config4": "node scripts/audit-config4-graduation.mjs"
   },
   "dependencies": {
     "@ammora-protocol/sdk": "0.4.4",
