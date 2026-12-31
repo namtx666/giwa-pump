@@ -1,3 +1,4 @@
+import { qualifyConfig4Graduation } from './config4-qualification.js';
 import {
   assertAmmoraV4Config,
   buildCreateAmmoraV4Launch,
@@ -31,6 +32,7 @@ const symbolInput = document.getElementById('tokenSymbol');
 const metadataInput = document.getElementById('tokenMetadataURI');
 const status = document.getElementById('launchCreateMessage');
 const results = document.getElementById('launchCreateResults');
+const acceptConfig4Terms = document.getElementById('acceptConfig4Terms');
 
 const chain = defineChain({
   id: CHAIN_ID,
@@ -90,7 +92,10 @@ button?.addEventListener('click', async () => {
   let submittedHash;
 
   try {
-    throw new Error('Config #4 launch is temporarily disabled: Graduation reserve qualification is not complete. No wallet signature or transaction was requested.');
+    if (!window.giwaPumpConfig4Preflight || window.giwaPumpConfig4Preflight.configHash?.toLowerCase() !== EXPECTED_CONFIG_HASH) {
+      throw new Error('Run the read-only Config #4 preflight again before creating a token.');
+    }
+    if (!acceptConfig4Terms?.checked) throw new Error('You must explicitly accept Config #4 actual fee terms before proceeding.');
     const name = nameInput.value.trim();
     const symbol = symbolInput.value.trim();
     const metadataURI = metadataInput.value.trim();
@@ -133,6 +138,7 @@ button?.addEventListener('click', async () => {
       throw new Error('Config #4 hash changed. Stop and review the new Registry state.');
     }
     assertAmmoraV4Config(entry.config, entry.segments);
+    const reserveQualification = qualifyConfig4Graduation(entry.config, entry.segments);
 
     const wrappedNative = deployment.contracts.tokens.wrappedNative;
     if (entry.config.quoteToken.toLowerCase() !== wrappedNative.toLowerCase()) {
@@ -172,7 +178,6 @@ button?.addEventListener('click', async () => {
     if (latestNonce !== pendingNonce) {
       throw new Error('This wallet has a pending transaction. Reconcile it before creating a token.');
     }
-    if (balance < txValue) throw new Error('Wallet balance cannot cover the configured native creation fee and gas.');
     await client.call({
       account,
       to: contracts.factory,
@@ -235,6 +240,7 @@ button?.addEventListener('click', async () => {
     addResult('Confirmed block', receipt.blockNumber.toString());
     addResult('Creator', created.creator);
     showMessage('Token and bonding curve created and verified from the confirmed receipt.');
+    window.dispatchEvent(new CustomEvent('giwa-pump-launch-created', { detail: { token: created.token, curve: created.curve } }));
   } catch (error) {
     if (submittedHash) {
       showMessage(`Transaction was already submitted: ${submittedHash}. Do NOT submit again. Check the explorer and reconcile its receipt before retrying. Details: ${error?.shortMessage || error?.message || 'confirmation unavailable'}`, true);
@@ -242,6 +248,6 @@ button?.addEventListener('click', async () => {
       showMessage(error?.shortMessage || error?.message || 'Token creation failed before submission. Check the wallet and network.', true);
     }
   } finally {
-    button.disabled = false;
+    button.disabled = !(window.giwaPumpConfig4Preflight && acceptConfig4Terms?.checked);
   }
 });
