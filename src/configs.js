@@ -19,55 +19,85 @@ function showMessage(value, error = false) {
   message.dataset.state = error ? 'error' : 'info';
 }
 
-function addCard(label, value, detail) {
-  const card = document.createElement('div');
-  card.className = 'integration-card';
+function toDisplayJson(value) {
+  return JSON.stringify(value, (_key, item) => (
+    typeof item === 'bigint' ? item.toString() : item
+  ), 2);
+}
+
+function addConfigCard(entry, blockNumber) {
+  const card = document.createElement('article');
+  card.className = 'integration-card config-detail-card';
+
   const heading = document.createElement('small');
-  heading.textContent = label;
-  const strong = document.createElement('strong');
-  strong.textContent = value;
-  const note = document.createElement('small');
-  note.textContent = detail;
-  card.append(heading, strong, note);
+  heading.textContent = `CONFIG #${entry.configId.toString()}`;
+
+  const status = document.createElement('strong');
+  status.textContent = entry.enabled ? 'Enabled' : 'Disabled';
+  status.dataset.state = entry.enabled ? 'success' : 'warning';
+
+  const summary = document.createElement('small');
+  summary.textContent = [
+    `Segments: ${Array.isArray(entry.segments) ? entry.segments.length : 'not returned'}`,
+    `Quote threshold (raw): ${String(entry.config?.migrationQuoteThreshold ?? 'not returned')}`,
+    `Owner: ${entry.identity?.owner ?? 'not returned'}`,
+    `Snapshot block: ${blockNumber.toString()}`
+  ].join(' · ');
+
+  const details = document.createElement('details');
+  details.className = 'config-json-details';
+  const toggle = document.createElement('summary');
+  toggle.textContent = 'View every Config field';
+  const pre = document.createElement('pre');
+  pre.className = 'config-json';
+  pre.textContent = toDisplayJson({
+    configId: entry.configId,
+    enabled: entry.enabled,
+    configHash: entry.configHash ?? null,
+    identity: entry.identity ?? null,
+    config: entry.config ?? null,
+    segments: entry.segments ?? []
+  });
+  details.append(toggle, pre);
+  card.append(heading, status, summary, details);
   results.append(card);
 }
 
 button?.addEventListener('click', async () => {
   button.disabled = true;
   results.replaceChildren();
-  showMessage('Reading Config Registry…');
+  showMessage('Reading all Config fields from the Registry…');
   try {
-    const [{ getAmmoraV4NextConfigId, getAmmoraV4ConfigAtBlock, giwaSepoliaAutoRouteDeployment }, { number: _unused }] = await Promise.all([
-      import('@ammora-protocol/sdk'),
-      Promise.resolve({ number: 0n })
-    ]);
+    const sdk = await import('@ammora-protocol/sdk');
+    const { getAmmoraV4NextConfigId, getAmmoraV4ConfigAtBlock, giwaSepoliaAutoRouteDeployment } = sdk;
     if (typeof getAmmoraV4NextConfigId !== 'function' || typeof getAmmoraV4ConfigAtBlock !== 'function') {
-      throw new Error('The installed SDK does not expose the documented V4 Config read functions.');
+      throw new Error('The installed SDK does not expose the required V4 Config read functions.');
     }
     const deployment = giwaSepoliaAutoRouteDeployment;
     if (!deployment || deployment.chain?.id !== CHAIN_ID) {
       throw new Error('The SDK deployment catalog is not the GIWA Sepolia deployment.');
     }
+
     const registry = deployment.contracts.launch.configRegistry;
     const client = createPublicClient({ chain, transport: http(RPC_URL) });
     const blockNumber = await client.getBlockNumber();
     const nextId = await getAmmoraV4NextConfigId(client, registry, blockNumber);
-    const count = Number(nextId > 17n ? 16n : nextId > 0n ? nextId - 1n : 0n);
-    showMessage(`Registry read at block ${blockNumber.toString()}; loading ${count} Config(s)…`);
-    for (let i = 1; i <= count; i += 1) {
-      const entry = await getAmmoraV4ConfigAtBlock(client, registry, BigInt(i), blockNumber);
-      addCard(
-        `CONFIG #${entry.configId.toString()}`,
-        entry.enabled ? 'Enabled' : 'Disabled',
-        `Segments: ${entry.segments.length} · Quote threshold: ${String(entry.config.migrationQuoteThreshold)} · Owner: ${entry.identity.owner}`
-      );
-      if (i < count) await new Promise(resolve => setTimeout(resolve, 350));
+    const count = Number(nextId > 1n ? nextId - 1n : 0n);
+
+    if (count > 200) {
+      throw new Error(`Unexpected Config count (${count}); stopping to protect the browser.`);
     }
-    if (count === 0) {
-      showMessage('The Registry returned no Configs on this deployment. No transaction was sent.');
-    } else {
-      showMessage(`Read ${count} registered Config(s) at block ${blockNumber.toString()}. Read-only; no wallet signature or transaction.`);
+
+    showMessage(`Registry read at block ${blockNumber.toString()}; loading full details for ${count} Config(s)…`);
+    for (let id = 1; id <= count; id += 1) {
+      const entry = await getAmmoraV4ConfigAtBlock(client, registry, BigInt(id), blockNumber);
+      addConfigCard(entry, blockNumber);
+      if (id < count) await new Promise(resolve => setTimeout(resolve, 250));
     }
+
+    showMessage(count
+      ? `Read all returned fields for ${count} Config(s) at block ${blockNumber.toString()}. Read-only; no wallet signature or transaction.`
+      : 'The Registry returned no Configs. No transaction was sent.');
   } catch (error) {
     showMessage(error?.shortMessage || error?.message || 'Could not read the Config Registry.', true);
   } finally {
