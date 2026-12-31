@@ -101,11 +101,14 @@ async function makePlan() {
   const { data } = buildCreateAmmoraV4Config(config, template.segments, account);
   const transaction = { to: contracts.configRegistry, data };
   await client.call({ account, ...transaction, blockNumber });
-  const [gas, gasPrice, balance] = await Promise.all([
+  const [gas, gasPrice, balance, latestNonce, pendingNonce] = await Promise.all([
     client.estimateGas({ account, ...transaction }),
     client.getGasPrice(),
     client.getBalance({ address: account }),
+    client.getTransactionCount({ address: account, blockTag: 'latest' }),
+    client.getTransactionCount({ address: account, blockTag: 'pending' }),
   ]);
+  if (latestNonce !== pendingNonce) throw new Error('Wallet has an unresolved pending transaction. Reconcile it before registering a Config.');
   const networkFee = gas * gasPrice;
   if (balance < networkFee) throw new Error('Insufficient test ETH for the estimated Config registration gas.');
   return {
@@ -188,7 +191,8 @@ registerButton?.addEventListener('click', async () => {
     );
     if (actual.configHash?.toLowerCase() !== created.configHash?.toLowerCase()
       || actual.identity.owner.toLowerCase() !== account.toLowerCase()
-      || actual.config.leftoverReceiver.toLowerCase() !== account.toLowerCase()) {
+      || actual.config.leftoverReceiver.toLowerCase() !== account.toLowerCase()
+      || actual.config.partnerRecipient.toLowerCase() !== fresh.config.partnerRecipient.toLowerCase()) {
       throw new Error('New Config receipt, owner or leftover receiver did not reconcile. Keep the transaction hash; do not resend.');
     }
     pendingHash = null;
