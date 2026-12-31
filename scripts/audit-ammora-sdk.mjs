@@ -29,5 +29,8 @@ if (!sdk.giwaSepoliaAutoRoute || !sdk.giwaSepoliaAutoRouteDeployment) {
   throw new Error('SDK 0.4.4 is missing the GIWA Sepolia auto-route deployment catalog.');
 }
 console.log('Ammora SDK audit passed: exact version 0.4.4 and required launch, curve-budget, concentrated-liquidity and deployment exports are present.');
+const mathPackage = JSON.parse(await readFile(new URL('../node_modules/@ammora-protocol/math/package.json', import.meta.url), 'utf8'));
+console.log('Ammora math package version:', mathPackage.version);
+console.log('concentratedAmountsForLiquidity signature:', sdk.concentratedAmountsForLiquidity.toString().slice(0, 1800));
 console.log('Concentrated math exports:', Object.keys(sdk).filter(name => /concentrated|liquidity.*amount|amount.*liquidity/i.test(name)).sort().join(', '));
 console.log('This check validates package identity and exports only; it does not qualify Graduation reserve math.');
