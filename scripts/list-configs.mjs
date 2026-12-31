@@ -9,7 +9,7 @@ import {
 import { createPublicClient, custom, http } from 'viem';
 
 const chain = giwaSepoliaAutoRouteDeployment.chain;
-function pacedHttp(url, intervalMs = 1200) {
+function pacedHttp(url, intervalMs = 1600) {
   let tail = Promise.resolve();
   let nextStart = 0;
   return (parameters) => {
@@ -39,8 +39,10 @@ await verifyAmmoraV4CoreAtBlock(client, {
 }, blockNumber);
 const nextId = await getAmmoraV4NextConfigId(client, contracts.configRegistry, blockNumber);
 const count = Number(nextId > 1n ? nextId - 1n : 0n);
+const selectedIds = new Set([1, 4, 5, 6, 10, 11]);
+for (let id = Math.max(1, count - 7); id <= count; id += 1) selectedIds.add(id);
 const rows = [];
-for (let id = 1; id <= count; id += 1) {
+for (const id of [...selectedIds].filter(id => id <= count).sort((a, b) => a - b)) {
   const entry = await getAmmoraV4ConfigAtBlock(client, contracts.configRegistry, BigInt(id), blockNumber);
   const c = entry.config;
   rows.push({
