@@ -106,15 +106,20 @@
         <div><div class="eyebrow">03 / TOKEN ISSUANCE</div><h2>Create with Config <span class="gradient-text">#4.</span></h2></div>
         <span class="demo-label">GIWA SEPOLIA · TESTNET</span>
       </div>
-      <p class="hero-lede">Config #4 has passed the initial configuration checks, but its Graduation reserve requirements are not yet qualified. Token creation is paused; no wallet signature or transaction will be requested until the reserve math and boundary tests are verified.</p>
+      <p class="hero-lede">Config #4 is checked against the pinned GIWA V4 deployment and static Graduation reserve math. The Builder preference is 1.5%, while Config #4 actually sets a 1.25% curve fee and an 80% creator share of non-protocol fees. These are separate on-chain terms; the app will not silently change them.</p>
       <div class="integration-grid">
         <label class="integration-card"><small>TOKEN NAME</small><input id="tokenName" type="text" maxlength="64" placeholder="e.g. GIWA Community" autocomplete="off"></label>
         <label class="integration-card"><small>TOKEN SYMBOL</small><input id="tokenSymbol" type="text" maxlength="16" placeholder="e.g. GIWA" autocomplete="off"></label>
         <label class="integration-card"><small>METADATA URI</small><input id="tokenMetadataURI" type="url" placeholder="https://… or ipfs://…" autocomplete="off"></label>
       </div>
+      <div class="integration-card fee-policy-note">
+        <strong>Fee terms to review</strong>
+        <p>Requested preference: 1.5%. Config #4: 1.25% cliff fee, 80% creator share of non-protocol fees, and 20% remaining share to the configured partner recipient. Config #4 does not implement the requested 1.5% target.</p>
+        <label class="accept-terms"><input id="acceptConfig4Terms" type="checkbox"> I choose to use Config #4 exactly as registered for this GIWA Sepolia testnet launch, even though it does not implement the 1.5% preference.</label>
+      </div>
       <div class="integration-actions">
-        <button class="primary-btn" id="createTokenButton" type="button" disabled aria-disabled="true">Creation paused — reserve review pending</button>
-        <p id="launchCreateMessage" role="status" aria-live="polite">Blocked: SDK 0.4.4 source/API and Config #4 Graduation reserve calculations still require verification. No wallet signature or transaction will be requested.</p>
+        <button class="primary-btn" id="createTokenButton" type="button" disabled aria-disabled="true">Create token (after preflight & acceptance)</button>
+        <p id="launchCreateMessage" role="status" aria-live="polite">Run the read-only Config #4 preflight, review its reserve results, and explicitly accept the registered fee terms. No transaction is sent before wallet confirmation.</p>
       </div>
       <div class="integration-grid" id="launchCreateResults" aria-live="polite"></div>
     </section>
