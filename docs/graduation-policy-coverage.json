@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "GIWA Sepolia V4 auto-route Config #4",
-  "status": "static_config_and_reserve_math_passed_creation_blocked",
+  "status": "config4_creation_blocked_safe_clone_preview_implemented",
   "reviewedIdentity": {
     "chainId": 91342,
     "registry": "0x6d043014972b87406C4757a5f2d655A24e0b0aF9",
@@ -29,7 +29,9 @@
     "The destination liquidity is statically funded at the modelled threshold price: 83,333.333333334 base tokens and 0.0001 WETH.",
     "The 0.0004 WETH surplus and zero leftoverReceiver are warnings requiring later deployed-adapter/withdrawal-path verification, not static reserve underfunding.",
     "Ammora official examples document planClaimSurplus(account) and planWithdrawLeftover(account) as unsigned-by-default Creator/Partner recovery paths; they require role/state/positive-balance prerequisites.",
-    "The app now blocks Config #4 creation in both preflight and the launch transaction handler because leftoverReceiver is zero."
+    "The app now blocks Config #4 creation in both preflight and the launch transaction handler because leftoverReceiver is zero.",
+    "A safer Config clone UI now changes only leftoverReceiver to the original Config owner wallet; it requires explicit user wallet confirmation to register a new immutable Config.",
+    "Selected-Config preflight and token creation use the new Config ID/hash, and support only one-segment Concentrated migration configs."
   ],
   "requiredInvariants": {
     "totalSupplyAtLeast": "worstCaseCurveBaseSold + grossMigrationBaseRequired + lockedBaseTotal",
@@ -91,9 +93,19 @@
       "id": "recovery-methods",
       "status": "documented_sdk_preview_only",
       "detail": "Ammora official examples expose SDK-authenticated planClaimSurplus(account) and planWithdrawLeftover(account) for Creator/Partner recovery. Withdraw-leftover preview reads the configured leftoverReceiver and simulates the positive amount, but payoutVerified remains false until a successful receipt and recipient balance increase are reconciled. These checks require a real curve."
+    },
+    {
+      "id": "safe-config-clone",
+      "status": "implemented_ci_pending",
+      "detail": "UI copies Config #4 economics and segments, changes only leftoverReceiver to the connected original Config owner, validates the Config and static reserves, simulates registration, estimates gas, and requests an explicit wallet confirmation. After receipt, it verifies the new Config is enabled, owner/receiver/fee claimer and encoded data match the preview. No Config has been registered by this app change."
+    },
+    {
+      "id": "recovery-preview-ui",
+      "status": "implemented_ci_pending",
+      "detail": "For migrated curves, the UI offers read-only SDK planClaimSurplus and planWithdrawLeftover simulations. Leftover preview checks non-zero recipient and positive simulated amount. Neither action sends a transaction; successful payouts still require receipt and recipient balance reconciliation."
     }
   ],
-  "decision": "Keep Config #4 token creation disabled. Although the destination pool is statically funded, leftoverReceiver is zero while a material base-token remainder is modelled; create a separate reviewed Config with a valid leftover receiver before issuing a token.",
+  "decision": "Keep Config #4 token creation disabled. The app now previews a new immutable clone that changes only leftoverReceiver to the original Config owner wallet. Register it only after explicit wallet confirmation; then run the selected Config preflight and require non-zero leftover receiver plus static Concentrated reserve qualification.",
   "sourceReferences": [
     "https://docs.ammora.org/guides/src-launch-readme",
     "https://docs.ammora.org/ai/launchpad-graduation-safety.md",
