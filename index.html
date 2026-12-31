@@ -189,6 +189,23 @@
       </div>
     </section>
 
+    <section class="integration-section wrap" id="recoveryTools">
+      <div class="section-head">
+        <div><div class="eyebrow">05 / CREATOR & PARTNER RECOVERY</div><h2>Preview surplus and <span class="gradient-text">leftover recovery.</span></h2></div>
+        <span class="demo-label">READ-ONLY · NO TRANSACTION</span>
+      </div>
+      <p class="hero-lede">After a curve has migrated, the Creator or Partner can use Ammora's SDK recovery planners. These controls only simulate and estimate gas; they never send a claim or withdrawal.</p>
+      <div class="integration-grid">
+        <label class="integration-card"><small>MIGRATED CURVE ADDRESS</small><input id="recoveryCurveAddress" type="text" placeholder="0x…" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <div class="integration-actions">
+        <button class="outline-btn" id="previewSurplusButton" type="button">Preview quote-surplus claim</button>
+        <button class="outline-btn" id="previewLeftoverButton" type="button">Preview leftover-token withdrawal</button>
+        <p id="recoveryMessage" role="status" aria-live="polite">Recovery preview is available after the curve reaches Migrated status and the Creator or Partner wallet is connected.</p>
+      </div>
+      <div class="integration-grid" id="recoveryResults" aria-live="polite"></div>
+    </section>
+
     <section class="section wrap" id="markets">
       <div class="section-head">
         <div><div class="eyebrow">01 / DISCOVER</div><h2>Explore live <span class="gradient-text">GIWA launches.</span></h2></div>
