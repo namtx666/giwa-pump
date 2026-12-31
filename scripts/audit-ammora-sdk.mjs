@@ -10,6 +10,7 @@ const sdk = await import('@ammora-protocol/sdk');
 const requiredFunctions = [
   'assertAmmoraV4Config',
   'buildSingleSegmentCurve',
+  'concentratedAmountsForLiquidity',
   'concentratedDepositQuote',
   'buildCreateAmmoraV4Launch',
   'getAmmoraV4ConfigAtBlock',
