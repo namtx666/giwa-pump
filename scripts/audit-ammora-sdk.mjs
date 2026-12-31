@@ -37,13 +37,14 @@ const curveClientProbe = new sdk.AmmoraV4LaunchCurveClient(probeClient, probeAdd
   launchFactory: probeAddress,
   feePolicy: probeAddress,
 });
-const verifiedCurveMethods = ['getStateAtBlock', 'quoteExactInputAtBlock', 'planSwapExactInput', 'getMigrationProgressAtBlock', 'planMigrateAtBlock'];
+const verifiedCurveMethods = ['getStateAtBlock', 'quoteExactInputAtBlock', 'planSwapExactInput', 'getMigrationProgressAtBlock', 'planMigrateAtBlock', 'planClaimSurplus', 'planWithdrawLeftover'];
 for (const method of verifiedCurveMethods) {
   if (typeof curveClientProbe[method] !== 'function') {
     throw new Error(`SDK 0.4.4 is missing curve client method: ${method}`);
   }
 }
 console.log('AmmoraV4LaunchCurveClient methods verified:', verifiedCurveMethods.join(', '));
+console.log('Creator/Partner recovery planners verified: planClaimSurplus and planWithdrawLeftover.');
 if (!Array.isArray(sdk.ammoraLaunchFactoryV4Abi) || !Array.isArray(sdk.ammoraLaunchPoolV4Abi)) {
   throw new Error('SDK 0.4.4 is missing the GIWA V4 factory or curve ABI.');
 }
@@ -55,7 +56,7 @@ const curveFunctions = new Set(sdk.ammoraLaunchPoolV4Abi.filter(item => item.typ
 for (const name of ['tokenForCurve', 'curveForToken']) {
   if (!factoryFunctions.has(name)) throw new Error(`SDK factory ABI is missing ${name}`);
 }
-for (const name of ['swapExactInput', 'migrate']) {
+for (const name of ['swapExactInput', 'migrate', 'withdrawLeftover']) {
   if (!curveFunctions.has(name)) throw new Error(`SDK curve ABI is missing ${name}`);
 }
 const swapFunction = sdk.ammoraLaunchPoolV4Abi.find(item => item.type === 'function' && item.name === 'swapExactInput');
