@@ -36,7 +36,7 @@ const details = $('curveDetails'), direction = $('tradeDirection'), amountInput 
 const quoteBtn = $('quoteTradeButton'), approveBtn = $('approveTradeButton'), sendBtn = $('confirmTradeButton');
 const planView = $('tradePlanView'), refreshBtn = $('refreshGraduationButton');
 const graduateBtn = $('graduateButton'), gradView = $('graduationView');
-let curve = null, base = null, quote = null, state = null, pending = null;
+let curve = null, base = null, quote = null, state = null, pending = null, pendingTxHash = null;
 
 function say(text, error = false) { msg.textContent = text; msg.dataset.state = error ? 'error' : 'info'; }
 function walletProvider() { return window.okxwallet || window.ethereum || null; }
@@ -133,6 +133,7 @@ async function planTrade(account) {
   return { account, block: b, sell, input, output, quote: q, fee: q.fee, minOut, tx, gas, networkFee: gas * gasPrice, needsApproval: allowance < q.amountIn };
 }
 async function quoteTrade() {
+  if (pendingTxHash) { say('A previous transaction is still unresolved: ' + pendingTxHash + '. Check its receipt before continuing.', true); return; }
   quoteBtn.disabled = true; approveBtn.disabled = true; sendBtn.disabled = true; pending = null;
   try {
     const w = await getWallet(); pending = await planTrade(w.account);
@@ -155,7 +156,7 @@ async function quoteTrade() {
   finally { quoteBtn.disabled = false; }
 }
 async function approveTrade() {
-  if (!pending?.needsApproval) return;
+  if (pendingTxHash || !pending?.needsApproval) return;
   approveBtn.disabled = true;
   try {
     const w = await getWallet();
@@ -168,16 +169,18 @@ async function approveTrade() {
       ' cho ' + curve + '? Phí mạng dự kiến: ' + formatUnits(fee, 18) + ' ETH. Swap không tự chạy.')) return;
     const wc = createWalletClient({ account: w.account, chain, transport: custom(w.p) });
     const hash = await wc.writeContract({ account: w.account, address: pending.input.address, abi: erc20Abi, functionName: 'approve', args: [curve, amount] });
+    pendingTxHash = hash;
     say('Approval submitted: ' + hash + '. Không gửi lại khi chưa rõ trạng thái.');
     const receipt = await client.waitForTransactionReceipt({ hash, retryCount: 0, timeout: 600000 });
-    if (receipt.status !== 'success') throw new Error('Approval reverted: ' + hash);
+    if (receipt.status !== 'success') { pendingTxHash = null; throw new Error('Approval reverted: ' + hash); }
+    pendingTxHash = null;
     pending = null; approveBtn.disabled = true; sendBtn.disabled = true;
     say('Approval đã xác nhận. Quote lại để cập nhật giá và mô phỏng; swap chưa được gửi.');
   } catch (e) { say(e.shortMessage || e.message || 'Approval thất bại.', true); }
-  finally { approveBtn.disabled = !pending || !pending.needsApproval; }
+  finally { approveBtn.disabled = Boolean(pendingTxHash) || !pending || !pending.needsApproval; sendBtn.disabled = Boolean(pendingTxHash) || !pending || pending.needsApproval; }
 }
 async function confirmTrade() {
-  if (!pending || pending.needsApproval) return;
+  if (pendingTxHash || !pending || pending.needsApproval) return;
   sendBtn.disabled = true;
   try {
     const w = await getWallet();
@@ -191,14 +194,16 @@ async function confirmTrade() {
       '\nCurve fee raw: ' + p.fee + '\nNetwork fee: ' + formatUnits(p.networkFee, 18) + ' ETH')) return;
     const wc = createWalletClient({ account: w.account, chain, transport: custom(w.p) });
     const hash = await wc.sendTransaction({ account: w.account, chain, ...p.tx });
+    pendingTxHash = hash;
     say('Swap submitted: ' + hash + '. Không gửi lại khi chưa đối soát.');
     const receipt = await client.waitForTransactionReceipt({ hash, retryCount: 0, timeout: 600000 });
-    if (receipt.status !== 'success') throw new Error('Swap reverted: ' + hash);
+    if (receipt.status !== 'success') { pendingTxHash = null; throw new Error('Swap reverted: ' + hash); }
+    pendingTxHash = null;
     pending = null; planView.textContent = '';
     say('Swap đã xác nhận ở block ' + receipt.blockNumber + '. Tải lại curve.');
     await loadCurve();
   } catch (e) { say(e.shortMessage || e.message || 'Swap thất bại.', true); }
-  finally { sendBtn.disabled = !pending || pending.needsApproval; }
+  finally { sendBtn.disabled = Boolean(pendingTxHash) || !pending || pending.needsApproval; }
 }
 async function refreshGraduation() {
   if (!curve) return;
@@ -222,7 +227,7 @@ async function refreshGraduation() {
   finally { refreshBtn.disabled = false; }
 }
 async function graduate() {
-  if (!curve) return;
+  if (!curve || pendingTxHash) return;
   graduateBtn.disabled = true;
   try {
     const w = await getWallet(), b = await block(); await verify(b.number);
@@ -237,15 +242,17 @@ async function graduate() {
       '\nEstimated gas: ' + gas + '\nEstimated network fee: ' + formatUnits(fee, 18) + ' ETH')) return;
     const wc = createWalletClient({ account: w.account, chain, transport: custom(w.p) });
     const hash = await wc.sendTransaction({ account: w.account, chain, ...plan.transaction });
+    pendingTxHash = hash;
     say('Migration submitted: ' + hash + '. Không gửi lại.');
     const receipt = await client.waitForTransactionReceipt({ hash, retryCount: 0, timeout: 600000 });
-    if (receipt.status !== 'success') throw new Error('Migration reverted: ' + hash);
+    if (receipt.status !== 'success') { pendingTxHash = null; throw new Error('Migration reverted: ' + hash); }
+    pendingTxHash = null;
     const after = await sdk.getStateAtBlock(receipt.blockNumber);
     if (after.status !== 3 || /^0x0{40}$/i.test(after.canonicalPool)) throw new Error('Receipt thành công nhưng canonical pool chưa đối soát. Giữ hash: ' + hash);
     say('Graduation xác nhận. Canonical pool: ' + after.canonicalPool);
     await loadCurve();
   } catch (e) { say(e.shortMessage || e.message || 'Migration thất bại.', true); }
-  finally { graduateBtn.disabled = !state || state.status !== 2; }
+  finally { graduateBtn.disabled = Boolean(pendingTxHash) || !state || state.status !== 2; }
 }
 const feedContainer = document.getElementById('launchFeed');
 const feedStatus = document.getElementById('launchStatus');
