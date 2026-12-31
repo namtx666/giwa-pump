@@ -189,10 +189,12 @@ registerButton?.addEventListener('click', async () => {
     const actual = await getAmmoraV4ConfigAtBlock(
       client, giwaSepoliaAutoRouteDeployment.contracts.launch.configRegistry, created.configId, receipt.blockNumber,
     );
-    if (actual.configHash?.toLowerCase() !== created.configHash?.toLowerCase()
+    if (!actual.enabled
+      || actual.configHash?.toLowerCase() !== created.configHash?.toLowerCase()
       || actual.identity.owner.toLowerCase() !== account.toLowerCase()
       || actual.config.leftoverReceiver.toLowerCase() !== account.toLowerCase()
-      || actual.config.partnerRecipient.toLowerCase() !== fresh.config.partnerRecipient.toLowerCase()) {
+      || actual.config.partnerRecipient.toLowerCase() !== fresh.config.partnerRecipient.toLowerCase()
+      || buildCreateAmmoraV4Config(actual.config, actual.segments, account).data !== fresh.transaction.data) {
       throw new Error('New Config receipt, owner or leftover receiver did not reconcile. Keep the transaction hash; do not resend.');
     }
     pendingHash = null;
