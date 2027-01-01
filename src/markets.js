@@ -201,7 +201,11 @@ async function quoteTrade() {
     ].join('\n');
     approveBtn.disabled = !pending.needsApproval; sendBtn.disabled = pending.needsApproval;
     say(pending.needsApproval ? 'Quote mô phỏng đạt. Cần approve riêng; chưa gửi swap.' : 'Quote mô phỏng đạt. Hãy xác nhận trước khi gửi.');
-  } catch (e) { say(e.shortMessage || e.message || 'Quote thất bại.', true); }
+  } catch (e) {
+    const message = e.shortMessage || e.message || 'Quote thất bại.';
+    planView.textContent = 'QUOTE THẤT BẠI\\nNguyên nhân: ' + message + '\\nChưa approve và chưa gửi swap.';
+    say(message, true);
+  }
   finally { quoteBtn.disabled = false; }
 }
 async function approveTrade() {
@@ -279,7 +283,11 @@ async function refreshGraduation() {
       'Canonical pool: ' + s.canonicalPool, 'Snapshot block: ' + b.number,
     ].join('\n');
     graduateBtn.disabled = s.status !== 2;
-  } catch (e) { say(e.shortMessage || e.message || 'Không đọc được Graduation state.', true); }
+  } catch (e) {
+    const message = e.shortMessage || e.message || 'Không đọc được Graduation state.';
+    gradView.textContent = 'KHÔNG TẢI ĐƯỢC GRADUATION STATUS\\nNguyên nhân: ' + message;
+    say(message, true);
+  }
   finally { refreshBtn.disabled = false; }
 }
 async function graduate() {
